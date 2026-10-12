@@ -1,0 +1,5 @@
+bin/
+obj/
+artifacts/
+*.nupkg
+dotnative.local.props
