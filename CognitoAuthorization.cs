@@ -62,7 +62,11 @@ public static class CognitoAuthorization
         ArgumentNullException.ThrowIfNull(redirect);
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedState);
         if (
-            !string.Equals(callback.Scheme, redirect.Scheme, StringComparison.OrdinalIgnoreCase)
+            !callback.IsAbsoluteUri || !redirect.IsAbsoluteUri
+            || callback.UserInfo.Length != 0 || callback.Fragment.Length != 0
+            || redirect.UserInfo.Length != 0 || redirect.Fragment.Length != 0 || redirect.Query.Length != 0
+            || callback.Port != redirect.Port
+            || !string.Equals(callback.Scheme, redirect.Scheme, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(callback.Host, redirect.Host, StringComparison.OrdinalIgnoreCase)
             || callback.AbsolutePath != redirect.AbsolutePath
         )
@@ -88,11 +92,10 @@ public static class CognitoAuthorization
         foreach (var part in text[1..].Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var split = part.IndexOf('=');
-            if (split <= 0)
-                continue;
-            query[Uri.UnescapeDataString(part[..split])] = Uri.UnescapeDataString(
-                part[(split + 1)..].Replace("+", " ", StringComparison.Ordinal)
-            );
+            if (split <= 0) throw new InvalidDataException("Invalid authentication query.");
+            var key = Uri.UnescapeDataString(part[..split].Replace("+", " ", StringComparison.Ordinal));
+            var value = Uri.UnescapeDataString(part[(split + 1)..].Replace("+", " ", StringComparison.Ordinal));
+            if (!query.TryAdd(key, value)) throw new InvalidDataException("Duplicate authentication query field.");
         }
         return query;
     }

@@ -58,7 +58,35 @@ Expect<InvalidOperationException>(() =>
 if (CognitoAuthorization.CreateCodeVerifier().Length != 128)
     throw new InvalidOperationException("Verifier length drifted from the hosted UI flow.");
 
-Console.WriteLine("PASS hosted UI authorize URL, PKCE and callback");
+foreach (var invalid in new[] {
+    "myapp://oauth:999/?state=state-1&code=c",
+    "myapp://user@oauth/?state=state-1&code=c",
+    "myapp://oauth/?state=state-1&code=c#fragment",
+    "myapp://oauth/?state=wrong&state=state-1&code=c",
+    "myapp://oauth/?state=state-1&code=c&code=d",
+    "myapp://oauth/?state=state-1&code=c&%73tate=state-1",
+    "myapp://oauth/?state=state-1&code=c&error=x&error=y",
+    "myapp://other/?state=state-1&code=c",
+    "myapp://oauth/other?state=state-1&code=c"
+}) Expect<InvalidDataException>(() => CognitoAuthorization.ReadAuthorizationCode(new Uri(invalid), redirect, "state-1"));
+using (var request = new HttpRequestMessage(HttpMethod.Post, "https://fixture.execute-api.us-east-1.amazonaws.com/test/create"))
+{
+    request.Content = new StringContent("{\"value\":1}", System.Text.Encoding.UTF8, "application/json");
+    var endpoint = new Uri("https://fixture.execute-api.us-east-1.amazonaws.com/test/");
+    await CognitoExecuteApiSigner.SignWithCredentialsAsync(request, endpoint, "us-east-1",
+        new Amazon.Runtime.ImmutableCredentials("TESTACCESS", "test-secret", "test-session"), default);
+    if (!request.Headers.GetValues("Authorization").Single().StartsWith("AWS4-HMAC-SHA256 ")
+        || !request.Headers.GetValues("Authorization").Single().Contains("/us-east-1/execute-api/aws4_request")
+        || request.Headers.GetValues("x-amz-security-token").Single() != "test-session"
+        || request.Headers.GetValues("x-amz-content-sha256").Single() !=
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await request.Content.ReadAsByteArrayAsync())).ToLowerInvariant())
+        throw new Exception("Payload/session token signing contract failed.");
+    request.RequestUri = new Uri("https://other.example/test");
+    try { await CognitoExecuteApiSigner.SignWithCredentialsAsync(request, endpoint, "us-east-1",
+        new Amazon.Runtime.ImmutableCredentials("TESTACCESS", "test-secret", "test-session"), default); throw new Exception("Origin accepted"); }
+    catch (ArgumentException) { }
+}
+Console.WriteLine("PASS hosted UI callback hardening and AWS SDK execute-api payload/session signing");
 
 static void Expect<T>(Action action)
     where T : Exception

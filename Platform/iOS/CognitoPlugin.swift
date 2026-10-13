@@ -11,9 +11,14 @@ import UIKit
     }
 
     private init() {
+        NativeChannels.channel("dotnative.cognito").handle("cancel") { arguments, reply in
+            if let id = arguments.fields["operationId"]?.string { HostedSignIn.cancel(id: id) }
+            reply.success(.null)
+        }
         NativeChannels.channel("dotnative.cognito").handle("signIn") { arguments, reply in
             let fields = arguments.fields
             guard
+                let operationId = fields["operationId"]?.string,
                 let url = fields["url"]?.string,
                 let host = fields["host"]?.string,
                 let scheme = fields["scheme"]?.string
@@ -27,7 +32,7 @@ import UIKit
             } else {
                 preferPrivate = false
             }
-            HostedSignIn.start(url: url, host: host, scheme: scheme, preferPrivate: preferPrivate) {
+            HostedSignIn.start(id: operationId, url: url, host: host, scheme: scheme, preferPrivate: preferPrivate) {
                 value, error in
                 if let value {
                     reply.success(.string(value))
@@ -43,6 +48,17 @@ import UIKit
     private static var active: HostedSignIn?
     private var session: ASWebAuthenticationSession?
     private let window: UIWindow
+    private var id = ""
+    private var completion: ((String?, String?) -> Void)?
+    static func cancel(id: String) {
+        guard let owner = active, owner.id == id else { return }
+        active = nil
+        owner.session?.cancel()
+        owner.session = nil
+        let callback = owner.completion
+        owner.completion = nil
+        callback?(nil, "authentication_cancelled")
+    }
 
     private init(window: UIWindow) {
         self.window = window
@@ -53,6 +69,7 @@ import UIKit
     }
 
     static func start(
+        id: String,
         url: String,
         host: String,
         scheme: String,
@@ -77,10 +94,14 @@ import UIKit
             return
         }
         let owner = HostedSignIn(window: window)
+        owner.id = id
+        owner.completion = completion
         let session = ASWebAuthenticationSession(url: target, callbackURLScheme: scheme) {
             url, error in
             Task { @MainActor in
-                active?.session = nil
+                guard active === owner else { return }
+                owner.session = nil
+                owner.completion = nil
                 active = nil
                 if let url {
                     completion(url.absoluteString, nil)
@@ -99,6 +120,7 @@ import UIKit
         active = owner
         if !session.start() {
             active = nil
+            owner.completion = nil
             completion(nil, "authentication_failed")
         }
     }

@@ -25,12 +25,17 @@ public sealed class CognitoHostedUi(IPlatformChannels channels, CognitoHostedUiC
             CognitoAuthorization.CreateCodeChallenge(verifier)
         );
         var redirect = new Uri(configuration.RedirectUri);
-        var result = await channels
+        var operationId = Guid.NewGuid().ToString("N");
+        object? result;
+        try
+        {
+        result = await channels
             .Get(Channel)
             .InvokeAsync(
                 "signIn",
                 new Dictionary<string, object?>
                 {
+                    ["operationId"] = operationId,
                     ["url"] = authorize.AbsoluteUri,
                     ["host"] = configuration.Host,
                     ["scheme"] = redirect.Scheme,
@@ -38,6 +43,15 @@ public sealed class CognitoHostedUi(IPlatformChannels channels, CognitoHostedUiC
                 },
                 cancellationToken
             );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            try { await channels.Get(Channel).InvokeAsync("cancel", new Dictionary<string, object?> { ["operationId"] = operationId }, cleanup.Token); }
+            catch { /* Cancellation remains the result even if the native host has already gone away. */ }
+            throw;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         if (result is not string callback || !Uri.TryCreate(callback, UriKind.Absolute, out var callbackUri))
             throw new InvalidDataException("Invalid authentication callback.");
         var code = CognitoAuthorization.ReadAuthorizationCode(callbackUri, redirect, state);

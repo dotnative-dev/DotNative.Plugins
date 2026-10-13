@@ -10,16 +10,22 @@ import android.os.Looper
 
 @Suppress("unused")
 fun CognitoPlugin(activity: Activity) {
+    NativeChannels.channel("dotnative.cognito").handle("cancel") { arguments, reply ->
+        val id = (arguments as? Map<*, *>)?.get("operationId") as? String
+        if (id != null) HostedSignIn.cancel(id)
+        reply.success(null)
+    }
     NativeChannels.channel("dotnative.cognito").handle("signIn") { arguments, reply ->
         val fields = arguments as? Map<*, *>
+        val id = fields?.get("operationId") as? String
         val url = fields?.get("url") as? String
         val host = fields?.get("host") as? String
         val scheme = fields?.get("scheme") as? String
-        if (url == null || host == null || scheme == null) {
+        if (id == null || url == null || host == null || scheme == null) {
             reply.failure("invalid_arguments", "Expected authentication URL, host and scheme")
             return@handle
         }
-        HostedSignIn.start(activity, url, host, scheme) { value, error ->
+        HostedSignIn.start(activity, id, url, host, scheme) { value, error ->
             if (value != null) reply.success(value)
             else reply.failure(error ?: "authentication_failed", error ?: "Authentication failed")
         }
@@ -27,6 +33,14 @@ fun CognitoPlugin(activity: Activity) {
 }
 
 private object HostedSignIn {
+    private var operationId: String? = null
+    fun cancel(id: String) {
+        if (operationId != id) return
+        val activity = owner
+        finish(null, "authentication_cancelled")
+        if (activity != null && !activity.isFinishing)
+            activity.startActivity(Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
     private var callback: ((String?, String?) -> Unit)? = null
     private var owner: Activity? = null
     private var scheme: String? = null
@@ -34,6 +48,7 @@ private object HostedSignIn {
 
     fun start(
         activity: Activity,
+        id: String,
         url: String,
         host: String,
         scheme: String,
@@ -55,6 +70,7 @@ private object HostedSignIn {
             completion(null, "invalid_authentication_url")
             return
         }
+        operationId = id
         callback = completion
         owner = activity
         this.scheme = scheme
@@ -63,7 +79,7 @@ private object HostedSignIn {
                 override fun onActivityResumed(current: Activity) {
                     if (current === activity)
                         Handler(Looper.getMainLooper()).postDelayed(
-                            { if (callback != null) finish(null, "authentication_cancelled") },
+                            { if (operationId == id && callback != null) finish(null, "authentication_cancelled") },
                             500,
                         )
                 }
@@ -109,6 +125,7 @@ private object HostedSignIn {
         val activity = owner
         val observer = lifecycle
         callback = null
+        operationId = null
         owner = null
         scheme = null
         lifecycle = null

@@ -18,6 +18,7 @@
     <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="AWSSDK.CognitoIdentity" Version="4.0.2.18" />
     <ProjectReference
       Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
       Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
