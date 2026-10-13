@@ -54,3 +54,5 @@ Android manifest, with the same scheme, host and path as the redirect URI:
 ```
 
 Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`.
+
+API Gateway IAM requests can use `CognitoExecuteApiSigner`. Supply the fixed HTTPS API endpoint, AWS region, Cognito Identity pool ID, user-pool issuer and an ID-token callback. `SignAsync` exchanges the token for temporary credentials and signs the final JSON body through the AWS SDK; static access keys are never stored in app configuration. This version supports query-free requests and rejects other origins.
