@@ -11,6 +11,9 @@ import UniformTypeIdentifiers
     private var pending: PluginReply?
     private var operation: Int64?
     private weak var picker: UIDocumentPickerViewController?
+    private var presenting = false
+    private var dismissing = false
+    private var afterPresentation: (() -> Void)?
     private let files = FileResources()
 
     override init() {
@@ -25,10 +28,18 @@ import UniformTypeIdentifiers
         channel.handle("cancelPick") {
             [self] args, reply in
             if let id = args.fields["operation"]?.integer, operation == id {
-                pending?.success()
-                pending = nil
+                let cancelled = pending
                 operation = nil
-                picker?.dismiss(animated: true)
+                let complete: () -> Void = { [weak self] in
+                    if self?.pending === cancelled {
+                        self?.pending = nil
+                        self?.picker = nil
+                    }
+                    cancelled?.success()
+                    reply.success()
+                }
+                dismissPicker(complete)
+                return
             }
             reply.success()
         }
@@ -56,7 +67,7 @@ import UniformTypeIdentifiers
     }
 
     private func pick(_ args: PluginValue, _ reply: PluginReply) {
-        guard pending == nil else {
+        guard pending == nil && !presenting && !dismissing else {
             reply.failure("busy", "A picker is already open.")
             return
         }
@@ -71,14 +82,38 @@ import UniformTypeIdentifiers
         controller.allowsMultipleSelection = false
         controller.delegate = self
         picker = controller
+        presenting = true
         reply.onCancel = {
-            [weak self, weak controller, weak reply] in
+            [weak self, weak reply] in
             if self?.pending === reply {
                 self?.pending = nil
             }
-            controller?.dismiss(animated: true)
+            self?.dismissPicker({})
         }
-        presenter.present(controller, animated: true)
+        presenter.present(controller, animated: true) { [weak self] in
+            self?.presenting = false
+            let continuation = self?.afterPresentation
+            self?.afterPresentation = nil
+            continuation?()
+        }
+    }
+
+    private func dismissPicker(_ completion: @escaping () -> Void) {
+        dismissing = true
+        let finished: () -> Void = { [weak self] in
+            self?.dismissing = false
+            completion()
+        }
+        let dismiss: () -> Void = { [weak picker] in
+            if let controller = picker, controller.presentingViewController != nil {
+                controller.dismiss(animated: true, completion: finished)
+            } else {
+                finished()
+            }
+        }
+        // UIKit can defer presentation while the Files extension starts. A cancel
+        // arriving then must wait for presentation before dismissing the controller.
+        if presenting { afterPresentation = dismiss } else { dismiss() }
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {

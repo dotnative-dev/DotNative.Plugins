@@ -2,110 +2,147 @@
 #include "NativeFilePickerFiles.hpp"
 #include <DotNativePlugins.hpp>
 #include <memory>
+#include <mutex>
 #include <shobjidl.h>
-#include <string>
+#include <thread>
 #include <windows.h>
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "uuid.lib")
+#pragma comment(lib, "user32.lib")
 namespace {
-struct State {
-    dotnative_file_picker::Files files;
-    HWND parent = nullptr;
-    bool picking = false;
-    int64_t operation = 0;
+constexpr UINT CancelMessage = WM_APP + 17;
+struct Pick {
+    int64_t operation;
+    std::shared_ptr<dotnative::Reply> reply;
+    bool cancelled = false;
+    HWND messages = nullptr;
+    std::vector<std::shared_ptr<dotnative::Reply>> cancellationReplies;
 };
+struct State {
+    std::mutex mutex;
+    dotnative_file_picker::Files files;
+    std::shared_ptr<Pick> active;
+    HWND parent = nullptr;
+};
+void Cancel(const std::shared_ptr<Pick>& pick) {
+    pick->cancelled = true;
+    if (pick->messages) PostMessageW(pick->messages, CancelMessage, 0, 0);
+}
+LRESULT CALLBACK Messages(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_NCCREATE) {
+        auto create = reinterpret_cast<CREATESTRUCTW*>(l);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+    }
+    if (message == CancelMessage) {
+        auto dialog = reinterpret_cast<IFileOpenDialog*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        if (dialog) dialog->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+        return 0;
+    }
+    return DefWindowProcW(window, message, w, l);
+}
+void Show(std::shared_ptr<State> state, std::shared_ptr<Pick> pick) {
+    const auto init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IFileOpenDialog* dialog = nullptr;
+    HWND messages = nullptr;
+    HRESULT hr = init;
+    std::filesystem::path selected;
+    if (SUCCEEDED(hr)) hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
+    if (SUCCEEDED(hr)) {
+        static std::once_flag registered;
+        std::call_once(registered, [] {
+            WNDCLASSW wc{};
+            wc.lpfnWndProc = Messages;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.lpszClassName = L"DotNativeFilePickerCancellation";
+            RegisterClassW(&wc);
+        });
+        messages = CreateWindowW(L"DotNativeFilePickerCancellation", L"", 0, 0, 0, 0, 0,
+                                 HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), dialog);
+        if (!messages) hr = HRESULT_FROM_WIN32(GetLastError());
+        FILEOPENDIALOGOPTIONS options{};
+        if (SUCCEEDED(hr)) hr = dialog->GetOptions(&options);
+        if (SUCCEEDED(hr)) hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        if (SUCCEEDED(hr)) hr = dialog->SetTitle(L"Select a file");
+        {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            pick->messages = messages;
+            if (pick->cancelled) hr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        }
+        if (SUCCEEDED(hr)) hr = dialog->Show(IsWindow(state->parent) ? state->parent : nullptr);
+        if (SUCCEEDED(hr)) {
+            IShellItem* item = nullptr;
+            hr = dialog->GetResult(&item);
+            PWSTR path = nullptr;
+            if (SUCCEEDED(hr)) hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
+            if (SUCCEEDED(hr) && path) selected = path;
+            if (path) CoTaskMemFree(path);
+            if (item) item->Release();
+        }
+    }
+    dotnative::Value result;
+    std::string error;
+    std::vector<std::shared_ptr<dotnative::Reply>> cancellations;
+    {
+        std::lock_guard<std::mutex> lock(state->mutex);
+        pick->messages = nullptr;
+        if (!pick->cancelled && SUCCEEDED(hr)) {
+            try { result = state->files.Add(selected); }
+            catch (const std::exception& e) { error = e.what(); }
+        } else if (!pick->cancelled && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+            error = "Windows could not open the file dialog (HRESULT " + std::to_string(hr) + ").";
+        }
+        if (state->active == pick) state->active.reset();
+        cancellations.swap(pick->cancellationReplies);
+    }
+    if (messages) DestroyWindow(messages);
+    if (dialog) dialog->Release();
+    if (SUCCEEDED(init)) CoUninitialize();
+    if (error.empty()) pick->reply->Success(result);
+    else pick->reply->Error("picker_failed", error);
+    // Acknowledging cancellation only after the modal window has closed permits immediate reuse.
+    for (const auto& reply : cancellations) reply->Success();
+}
 } // namespace
-void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
+void FilePickerPlugin(const dotnative::PluginRegistrar& registrar) {
     auto state = std::make_shared<State>();
     state->parent = static_cast<HWND>(registrar.NativeWindow());
-    auto &channel = registrar.Channel("dotnative.file-picker");
+    auto& channel = registrar.Channel("dotnative.file-picker");
     channel.OnReset = [state] {
-        state->picking = false;
+        std::lock_guard<std::mutex> lock(state->mutex);
+        if (state->active) Cancel(state->active);
         state->files.Reset();
     };
-    channel.Handle("pick", [state](const dotnative::Value &args,
-                                   std::shared_ptr<dotnative::Reply> reply) {
-        if (state->picking) {
-            reply->Error("busy", "A file picker is already open.");
-            return;
+    channel.Handle("pick", [state](const dotnative::Value& args, std::shared_ptr<dotnative::Reply> reply) {
+        auto operation = std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
+        auto pick = std::make_shared<Pick>();
+        pick->operation = operation; pick->reply = reply;
+        {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            if (state->active) { reply->Error("busy", "A file picker is already open."); return; }
+            if (!IsWindow(state->parent)) state->parent = GetActiveWindow();
+            state->active = pick;
         }
-        if (!state->parent || !IsWindow(state->parent)) {
-            reply->Error("unavailable", "No active desktop window.");
-            return;
-        }
-        state->picking = true;
-        state->operation = std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
-        auto finish = [state, reply] {
-            state->picking = false;
-            state->operation = 0;
+        reply->OnCancel = [state, weak = std::weak_ptr<Pick>(pick)] {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            if (auto current = weak.lock()) Cancel(current);
         };
-        reply->OnCancel = finish;
-        const auto init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        const bool uninit = SUCCEEDED(init);
-        if (FAILED(init) && init != RPC_E_CHANGED_MODE) {
-            finish();
-            reply->Error("unavailable", "Cannot initialize the Windows file dialog.");
-            return;
+        try { std::thread(Show, state, pick).detach(); }
+        catch (const std::exception& e) {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            state->active.reset(); reply->Error("unavailable", e.what());
         }
-        IFileOpenDialog *dialog = nullptr;
-        HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-                                      IID_PPV_ARGS(&dialog));
-        if (SUCCEEDED(hr)) {
-            FILEOPENDIALOGOPTIONS options{};
-            hr = dialog->GetOptions(&options);
-            if (SUCCEEDED(hr))
-                hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
-            if (SUCCEEDED(hr))
-                hr = dialog->SetTitle(L"Select a file");
-            if (SUCCEEDED(hr))
-                hr = dialog->Show(state->parent);
-            if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
-                finish();
-                reply->Success();
-            } else if (SUCCEEDED(hr)) {
-                IShellItem *item = nullptr;
-                hr = dialog->GetResult(&item);
-                PWSTR path = nullptr;
-                if (SUCCEEDED(hr))
-                    hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
-                if (SUCCEEDED(hr) && path) {
-                    try {
-                        reply->Success(state->files.Add(std::filesystem::path(path)));
-                    } catch (const std::exception &e) {
-                        reply->Error("file_access_failed", e.what());
-                    }
-                } else
-                    reply->Error("file_access_failed",
-                                 "Windows could not return the selected file path.");
-                if (path)
-                    CoTaskMemFree(path);
-                if (item)
-                    item->Release();
-                finish();
-            } else {
-                finish();
-                reply->Error("picker_failed", "Windows could not open the file dialog.");
-            }
-            dialog->Release();
-        } else {
-            finish();
-            reply->Error("picker_failed", "Windows could not create the file dialog.");
-        }
-        if (uninit)
-            CoUninitialize();
     });
-    channel.Handle("cancelPick",
-                   [state](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
-                       const auto operation =
-                           std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
-                       // IFileDialog::Show is modal on the renderer thread. Its own native Cancel
-                       // button always completes the original request; the managed token observes
-                       // cancellation after the modal call returns and releases any late selection.
-                       (void)operation;
-                       reply->Success();
-                   });
-    for (const auto *method : {"openRead", "read", "closeStream", "releaseFile"})
-        channel.Handle(method, [state, method](const auto &args, auto reply) {
+    channel.Handle("cancelPick", [state](const dotnative::Value& args, std::shared_ptr<dotnative::Reply> reply) {
+        auto operation = std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
+        std::lock_guard<std::mutex> lock(state->mutex);
+        if (state->active && state->active->operation == operation) {
+            state->active->cancellationReplies.push_back(reply);
+            Cancel(state->active);
+        } else reply->Success();
+    });
+    for (const auto* method : {"openRead", "read", "closeStream", "releaseFile"})
+        channel.Handle(method, [state, method](const auto& args, auto reply) {
+            std::lock_guard<std::mutex> lock(state->mutex);
             state->files.Perform(method, args, reply);
         });
 }

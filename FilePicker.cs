@@ -72,12 +72,30 @@ internal sealed class ChannelFilePicker(IPlatformChannels channels) : IFilePicke
 
 public sealed class PickedFile : IAsyncDisposable
 {
-    private readonly MethodChannel channel;
+    private readonly MethodChannel? channel;
+
+    private readonly Func<CancellationToken, Task<Stream>>? openRead;
+    private readonly Func<ValueTask>? release;
 
     private readonly long handle;
 
     internal PickedFile(MethodChannel channel, long handle, string name, long? length) =>
         (this.channel, this.handle, Name, Length) = (channel, handle, name, length);
+
+    private PickedFile(string name, long? length,
+        Func<CancellationToken, Task<Stream>> openRead, Func<ValueTask>? release) =>
+        (Name, Length, this.openRead, this.release) = (name, length, openRead, release);
+
+    /// <summary>Wrap a file selected by an application-supplied platform backend.
+    /// The caller owns each returned stream; release runs once when this file is disposed.</summary>
+    public static PickedFile FromStream(string name, long? length,
+        Func<CancellationToken, Task<Stream>> openRead, Func<ValueTask>? release = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(openRead);
+        if (length < 0) throw new ArgumentOutOfRangeException(nameof(length));
+        return new PickedFile(name, length, openRead, release);
+    }
 
     private int _disposed;
 
@@ -88,10 +106,22 @@ public sealed class PickedFile : IAsyncDisposable
     public async Task<Stream> OpenReadAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (openRead is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var customStream = await openRead(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException("The file backend returned no stream.");
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await customStream.DisposeAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return customStream;
+        }
         // Once a resource-creating request is sent, receive its handle before
         // observing cancellation so a late native success cannot leak a stream.
         cancellationToken.ThrowIfCancellationRequested();
-        var result = await channel.InvokeAsync("openRead", Args(handle)).ConfigureAwait(false);
+        var result = await channel!.InvokeAsync("openRead", Args(handle)).ConfigureAwait(false);
         if (result is not long stream)
             throw new InvalidDataException("Invalid file stream handle.");
         var reader = new PluginReadStream(channel, stream);
@@ -120,7 +150,10 @@ public sealed class PickedFile : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            await Release(channel, "releaseFile", handle).ConfigureAwait(false);
+        {
+            if (release is not null) await release().ConfigureAwait(false);
+            if (channel is not null) await Release(channel, "releaseFile", handle).ConfigureAwait(false);
+        }
     }
 }
 

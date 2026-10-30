@@ -10,13 +10,20 @@ import AppKit
     private var pending: PluginReply?
     private var operation: Int64?
     private var picker: NSOpenPanel?
+    private var cancellationReplies: [PluginReply] = []
     private let files = FileResources()
 
     override init() {
         super.init()
         let channel = NativeChannels.channel("dotnative.file-picker")
         channel.onReset = {
-            [self] in files.reset()
+            [self] in
+            picker?.cancel(nil)
+            picker = nil
+            pending = nil
+            operation = nil
+            cancellationReplies.removeAll()
+            files.reset()
         }
         channel.handle("pick") {
             [self] args, reply in pick(args, reply)
@@ -24,10 +31,9 @@ import AppKit
         channel.handle("cancelPick") {
             [self] args, reply in
             if let id = args.fields["operation"]?.integer, operation == id {
-                pending?.success()
-                pending = nil
-                operation = nil
+                cancellationReplies.append(reply)
                 picker?.cancel(nil)
+                return
             }
             reply.success()
         }
@@ -72,10 +78,7 @@ import AppKit
         panel.resolvesAliases = true
         picker = panel
         reply.onCancel = {
-            [weak self, weak panel, weak reply] in
-            if self?.pending === reply {
-                self?.pending = nil
-            }
+            [weak panel] in
             panel?.cancel(nil)
         }
         panel.beginSheetModal(for: window) {
@@ -86,8 +89,11 @@ import AppKit
             self.pending = nil
             self.operation = nil
             self.picker = nil
-            guard response == .OK, let url = panel.url else {
+            let cancelled = self.cancellationReplies
+            self.cancellationReplies.removeAll()
+            guard cancelled.isEmpty, response == .OK, let url = panel.url else {
                 reply.success()
+                cancelled.forEach { $0.success() }
                 return
             }
             self.files.register(url) {
