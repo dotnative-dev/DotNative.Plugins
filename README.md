@@ -71,7 +71,7 @@ Current scope: one local file of any type and a read-only stream. Type filters, 
 | Android | System document provider | Provider URI, scoped for the operation | MAUI/Avalonia/Uno emulator apps selected and read the complete fixture; DotNative verified cancellation and return to foreground |
 | iOS | Document picker | Security-scoped URL and coordinated reads | MAUI physical iPhone selection/read; Avalonia/Uno simulator selection/read and physical-device cancellation |
 | macOS | AppKit `NSOpenPanel` sheet | Security-scoped URL and coordinated reads | Avalonia/Uno apps selected/read the fixture and verified cancellation |
-| Windows | `IFileOpenDialog` on an STA thread | Local path, scoped stream | Avalonia/Uno Windows 11 ARM64 apps selected/read the fixture and verified cancellation; the subsequent weak-reference lifetime change still needs a dedicated runtime rerun |
+| Windows | `IFileOpenDialog` on an STA thread | Local path, scoped stream | Avalonia/Uno Windows 11 ARM64 apps selected/read the fixture and verified cancellation; the final cancellation/lifetime changes also passed a targeted runtime rerun |
 | Linux | XDG desktop portal through GIO | Local path, scoped stream | Avalonia/Uno Debian 12 ARM64 apps with Xvfb and the GTK portal backend selected/read the fixture and verified cancellation |
 
 ## Service access

@@ -11,6 +11,7 @@
 #pragma comment(lib, "user32.lib")
 namespace {
 constexpr UINT CancelMessage = WM_APP + 17;
+constexpr UINT_PTR CancelTimer = 1;
 struct Pick {
     int64_t operation;
     std::shared_ptr<dotnative::Reply> reply;
@@ -33,9 +34,14 @@ LRESULT CALLBACK Messages(HWND window, UINT message, WPARAM w, LPARAM l) {
         auto create = reinterpret_cast<CREATESTRUCTW*>(l);
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
     }
-    if (message == CancelMessage) {
+    if (message == CancelMessage || (message == WM_TIMER && w == CancelTimer)) {
         auto dialog = reinterpret_cast<IFileOpenDialog*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-        if (dialog) dialog->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+        // Show may pump messages while the shell is still constructing its window.
+        // Close can fail at that point; keep cancellation pending until it can close.
+        if (dialog && FAILED(dialog->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED))))
+            SetTimer(window, CancelTimer, 50, nullptr);
+        else
+            KillTimer(window, CancelTimer);
         return 0;
     }
     return DefWindowProcW(window, message, w, l);
