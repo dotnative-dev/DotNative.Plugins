@@ -8,10 +8,11 @@ public static class SecureStorage
 {
     /// <summary>Creates storage for the current DotNative runtime. No plugin DI registration is required.</summary>
     public static ISecureStorage Create()
+    => PluginImplementations.Resolve<ISecureStorage>(() =>
     {
         var context = PluginRuntime.Current;
         return Create(context.Channels, context.Target);
-    }
+    });
 
     public static Task<string?> ReadAsync(string key, CancellationToken cancellationToken = default) =>
         Create().ReadAsync(key, cancellationToken);

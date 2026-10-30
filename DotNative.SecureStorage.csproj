@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net9.0;net10.0;net10.0-android</TargetFrameworks>
     <TargetFrameworks
       Condition="'$(NETCoreSdkVersion)' != '' and $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '10.0.100'))"
       >net9.0</TargetFrameworks>
@@ -8,23 +8,16 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0-preview.3</Version>
+    <Version>0.1.0-preview.18</Version>
+    <RepositoryUrl>https://github.com/kantagara/DotNative.SecureStorage</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginEntry>SecureStoragePlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../dotNative</DotNativeSourceRoot>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference
-      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
-      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
-    <PackageReference
-      Include="DotNative"
-      Version="0.1.0-preview.10"
-      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
+    <PackageReference Include="DotNative.Plugins.Core" Version="0.1.0-preview.18" />
+    <PackageReference Include="DotNative.Plugins.Build" Version="0.1.0-preview.18" PrivateAssets="none" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.16" />
     <None Remove="README.md" />
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
@@ -40,4 +33,12 @@
   </ItemGroup>
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
+  <Import Project="buildTransitive/DotNative.SecureStorage.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <SupportedOSPlatformVersion>30.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <PackageReference Include="Xamarin.KotlinX.Coroutines.Android" Version="1.10.2.1" />
+    <PackageReference Include="Xamarin.Google.Crypto.Tink.Android" Version="1.23.0" />
+  </ItemGroup>
 </Project>

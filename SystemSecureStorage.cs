@@ -25,7 +25,7 @@ public sealed class SystemSecureStorage : ISecureStorage
     public Task<string?> ReadAsync(string key, CancellationToken cancellationToken = default)
     {
         ValidateKey(key);
-        return Execute(() => Native.Read(applicationId, key), cancellationToken);
+        return Execute(() => Native.Read(applicationId, key, cancellationToken), cancellationToken);
     }
 
     public Task WriteAsync(string key, string? value, CancellationToken cancellationToken = default)
@@ -42,9 +42,9 @@ public sealed class SystemSecureStorage : ISecureStorage
             () =>
             {
                 if (value is null)
-                    Native.Delete(applicationId, key);
+                    Native.Delete(applicationId, key, cancellationToken);
                 else
-                    Native.Write(applicationId, key, value);
+                    Native.Write(applicationId, key, value, cancellationToken);
                 return 0;
             },
             cancellationToken
@@ -54,7 +54,7 @@ public sealed class SystemSecureStorage : ISecureStorage
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         ValidateKey(key);
-        return Execute(() => Native.Delete(applicationId, key), cancellationToken);
+        return Execute(() => Native.Delete(applicationId, key, cancellationToken), cancellationToken);
     }
 
     public async Task<bool> ContainsKeyAsync(
@@ -68,7 +68,7 @@ public sealed class SystemSecureStorage : ISecureStorage
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Execute<IReadOnlyDictionary<string, string>>(
-            () => Native.ReadAll(applicationId),
+            () => Native.ReadAll(applicationId, cancellationToken),
             cancellationToken
         );
     }
@@ -78,7 +78,7 @@ public sealed class SystemSecureStorage : ISecureStorage
         return Execute(
             () =>
             {
-                Native.DeleteAll(applicationId);
+                Native.DeleteAll(applicationId, cancellationToken);
                 return true;
             },
             cancellationToken
@@ -153,39 +153,39 @@ public sealed class SystemSecureStorage : ISecureStorage
 
     private static class Native
     {
-        internal static string? Read(string app, string key) =>
+        internal static string? Read(string app, string key, CancellationToken token) =>
             OperatingSystem.IsMacOS() ? MacOSSecureStorageBackend.Read(app, key)
             : OperatingSystem.IsWindows() ? WindowsSecureStorageBackend.Read(app, key)
-            : LinuxSecureStorageBackend.Read(app, key);
+            : LinuxSecureStorageBackend.Read(app, key, token);
 
-        internal static void Write(string app, string key, string value)
+        internal static void Write(string app, string key, string value, CancellationToken token)
         {
             if (OperatingSystem.IsMacOS())
                 MacOSSecureStorageBackend.Write(app, key, value);
             else if (OperatingSystem.IsWindows())
                 WindowsSecureStorageBackend.Write(app, key, value);
             else
-                LinuxSecureStorageBackend.Write(app, key, value);
+                LinuxSecureStorageBackend.Write(app, key, value, token);
         }
 
-        internal static bool Delete(string app, string key) =>
+        internal static bool Delete(string app, string key, CancellationToken token) =>
             OperatingSystem.IsMacOS() ? MacOSSecureStorageBackend.Delete(app, key)
             : OperatingSystem.IsWindows() ? WindowsSecureStorageBackend.Delete(app, key)
-            : LinuxSecureStorageBackend.Delete(app, key);
+            : LinuxSecureStorageBackend.Delete(app, key, token);
 
-        internal static IReadOnlyDictionary<string, string> ReadAll(string app) =>
+        internal static IReadOnlyDictionary<string, string> ReadAll(string app, CancellationToken token) =>
             OperatingSystem.IsMacOS() ? MacOSSecureStorageBackend.ReadAll(app)
             : OperatingSystem.IsWindows() ? WindowsSecureStorageBackend.ReadAll(app)
-            : LinuxSecureStorageBackend.ReadAll(app);
+            : LinuxSecureStorageBackend.ReadAll(app, token);
 
-        internal static void DeleteAll(string app)
+        internal static void DeleteAll(string app, CancellationToken token)
         {
             if (OperatingSystem.IsMacOS())
                 MacOSSecureStorageBackend.DeleteAll(app);
             else if (OperatingSystem.IsWindows())
                 WindowsSecureStorageBackend.DeleteAll(app);
             else
-                LinuxSecureStorageBackend.DeleteAll(app);
+                LinuxSecureStorageBackend.DeleteAll(app, token);
         }
     }
 }
