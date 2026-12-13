@@ -32,8 +32,7 @@ not NativeAOT-safe, and its database is a different file.
 ## Service access
 
 Register `AddHive(directory)` before building the provider. `directory` is a
-full path. `services.Hive` is the C# 14 property on `net10.0`.
-`services.Hive()` is the method on `net9.0`.
+full path. `services.Hive` is a C# 14 property; requires .NET 10 SDK, targets `net10.0`.
 
 
 ## Persistent cache integration

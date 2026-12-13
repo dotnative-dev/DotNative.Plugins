@@ -7,7 +7,7 @@
     <Error
       Code="DNPLUGIN002"
       Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(LangVersion)', '^((1[4-9]|[2-9][0-9]|[1-9][0-9]{2,})(\.[0-9]+)?|latest|latestMajor|preview)$'))"
-      Text="DotNative net10.0 service properties require C# 14 or later. Remove the older LangVersion override, or build the net9.0 target for method accessors."
+      Text="DotNative net10.0 service properties require C# 14 or later. Remove the older LangVersion override."
     />
   </Target>
   <Target Name="GenerateDotNativePluginManifest" BeforeTargets="_GetPackageFiles">
