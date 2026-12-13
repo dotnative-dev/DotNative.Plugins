@@ -2,4 +2,7 @@
 generator 1
 contract dotnative.cognito v1 6e2c30d575965a31
 file Platform/Android/Contracts.g.kt sha256:af48aa96719f59cea551a7a552a1ecc7ab3eb9f3d2282aec275d7b444b49d45e
+file Platform/Linux/Contracts.g.hpp sha256:19cc747482b4102f1da3f6e8535381bf7cd18a148866214a72d08ef3a5bb46dd
+file Platform/Mac/Contracts.g.swift sha256:517bad361141b5a5e512795d7b5398fac797e62acbbacde2f53a128a2c49e246
+file Platform/Windows/Contracts.g.hpp sha256:19cc747482b4102f1da3f6e8535381bf7cd18a148866214a72d08ef3a5bb46dd
 file Platform/iOS/Contracts.g.swift sha256:517bad361141b5a5e512795d7b5398fac797e62acbbacde2f53a128a2c49e246

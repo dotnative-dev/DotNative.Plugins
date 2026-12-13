@@ -86,6 +86,16 @@ using (var request = new HttpRequestMessage(HttpMethod.Post, "https://fixture.ex
         new Amazon.Runtime.ImmutableCredentials("TESTACCESS", "test-secret", "test-session"), default); throw new Exception("Origin accepted"); }
     catch (ArgumentException) { }
 }
+foreach (var loopback in new[] { "http://127.0.0.1:53682/oauth", "http://localhost:53682/", "http://[::1]:53682/cb" })
+{
+    var desktop = new CognitoHostedUiConfiguration("example.auth.us-east-1.amazoncognito.com", "client", loopback);
+    var desktopRedirect = new Uri(desktop.RedirectUri);
+    CognitoAuthorization.ReadAuthorizationCode(
+        new Uri(loopback.TrimEnd('/') + (loopback.EndsWith('/') ? "/" : "") + "?code=c&state=s"), desktopRedirect, "s");
+}
+foreach (var rejected in new[] { "http://127.0.0.1/oauth", "http://example.com:8080/oauth", "https://127.0.0.1:8443/oauth",
+    "http://127.0.0.1:53682/oauth?x=1", "http://user@127.0.0.1:53682/oauth", "http://127.0.0.1:53682/oauth#f", "http://[::2]:53682/oauth" })
+    Expect<ArgumentException>(() => new CognitoHostedUiConfiguration("example.auth.us-east-1.amazoncognito.com", "client", rejected));
 HostedUiWireTests.Run();
 Console.WriteLine("PASS hosted UI wire contract (untyped-compatible requests, cancellation, errors)");
 Console.WriteLine("PASS hosted UI callback hardening and AWS SDK execute-api payload/session signing");

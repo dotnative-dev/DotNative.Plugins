@@ -22,7 +22,24 @@ var tokens = await services.GetRequiredService<ICognitoHostedUi>()
 | Platform | Browser session |
 | --- | --- |
 | iOS | `ASWebAuthenticationSession` |
+| macOS | `ASWebAuthenticationSession` (custom-scheme redirect URI) |
 | Android | System browser, callback delivered to `CognitoRedirectActivity` |
+| Windows | Default browser (`ShellExecute`); loopback redirect, see below |
+| Linux | Default browser (`xdg-open`); loopback redirect, see below |
+
+The channel is a typed contract (`CognitoHostedUiContract.cs`, channel `dotnative.cognito` v1) and the native protocol sources `Platform/*/Contracts.g.*` are generated with `dotnative plugin generate`. The contract generator ships with the next DotNative release; until then build against a local DotNative checkout (`-p:DotNativeSourceRoot=...`), the `DotNative` package reference stays on `0.1.0-preview.10`.
+
+### Windows and Linux
+
+Desktop has no custom-scheme browser session. Use a loopback redirect URI with a fixed port and register exactly that URL as a callback URL of the Cognito app client (Cognito does not accept a wildcard port):
+
+```csharp
+new CognitoHostedUiConfiguration(host, clientId, "http://127.0.0.1:53682/oauth")
+```
+
+`127.0.0.1`, `localhost` and `[::1]` are accepted, with an explicit port and no query. The plugin listens on that address while the browser is open, answers the one request to the path with a "you can close this window" page, and hands the callback URL to managed code, which checks state and code as on every platform. `PreferPrivateSession` has no effect there (the default browser decides). A sign-in left open stops after ten minutes with `authentication_cancelled`; a busy port fails with `authentication_failed`. Linux needs `xdg-open`.
+
+On macOS and iOS keep a custom-scheme redirect URI; choose the redirect URI per platform in the application.
 
 Register the callback scheme in the app. iOS `Info.plist`:
 
