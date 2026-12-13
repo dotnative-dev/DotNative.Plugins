@@ -1,6 +1,6 @@
 import UIKit
 
-/// Implements the generated `WheelDatePickerApi` (see Contracts.g.swift, generated from
+/// Implements the generated `WheelDatePickerApi` (see DotNative.WheelDatePicker.Contracts.g.swift, generated from
 /// WheelDatePickerContract.cs). The dialog runs on the main actor; cancelling the call (or a
 /// session reset) dismisses it.
 @MainActor final class DotNativeWheelDatePickerPlugin: WheelDatePickerApi {

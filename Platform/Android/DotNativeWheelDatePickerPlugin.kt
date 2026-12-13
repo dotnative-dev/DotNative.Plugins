@@ -27,7 +27,7 @@ fun DotNativeWheelDatePickerPlugin(activity: Activity) {
 }
 
 /**
- * Implements the generated [WheelDatePickerApi] (Contracts.g.kt, generated from
+ * Implements the generated [WheelDatePickerApi] (DotNative.WheelDatePicker.Contracts.g.kt, generated from
  * WheelDatePickerContract.cs). Requests arrive on the main looper; cancelling the call
  * dismisses the dialog.
  */
