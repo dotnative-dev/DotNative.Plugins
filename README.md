@@ -1,6 +1,6 @@
 # DotNative.Preferences
 
-Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop keeps atomic file storage. Keys are isolated by application ID. These stores are for settings, not secrets.
+Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop keeps atomic file storage by default, and the same channel is implemented natively on macOS (UserDefaults), Windows and Linux (JSON file) for apps that opt in with `Preferences.CreateNative`. Keys are isolated by application ID. These stores are for settings, not secrets.
 
 ```csharp
 var preferences = Preferences.Create(channels, target);
@@ -71,6 +71,22 @@ Building against a local DotNative checkout wires the generator in through
 `DotNativeSourceRoot`. The `PackageReference DotNative` fallback (0.1.0-preview.10) does not
 contain the generator yet; build from source until the next DotNative release.
 
+## Native desktop stores
+
+`Preferences.Create` keeps `FilePreferences` on desktop so existing data stays where it is.
+`Preferences.CreateNative(channels, applicationId)` selects the native channel on any platform:
+
+- macOS: `UserDefaults` suite `dotnative.preferences.<application>` (same file as iOS). The
+  default application is the bundle identifier.
+- Windows: `%LOCALAPPDATA%\<application>\preferences.json` (a JSON file, not the registry,
+  so the format is shared with Linux and with `FilePreferences`).
+- Linux: `$XDG_CONFIG_HOME/<application>/preferences.json` (default `~/.config`). Note that
+  `FilePreferences` uses `$XDG_DATA_HOME` there, so the two stores do not share data on Linux.
+
+On Windows and Linux the default application is the executable name. Writes replace the file
+atomically under an exclusive `preferences.json.lock`; the file is limited to 4 MiB; entries of a
+type this plugin does not read are preserved. Preferences are not encrypted.
+
 ## v0.1.0-preview.3 validation
 
 Managed tests (`tests/Managed`) cover file storage and the typed channel against a fake native
@@ -80,6 +96,8 @@ Managed tests (`tests/Managed`) cover file storage and the typed channel against
 dotnet run --project tests/Managed -f net10.0 -p:DotNativeSourceRoot=../dotNative
 DOTNET_ROLL_FORWARD=Major dotnet run --project tests/Managed -f net9.0 -p:DotNativeSourceRoot=../dotNative
 ```
+
+`tests/native/desktop/preferences-host-test.cpp` drives the Windows/Linux implementation through the generated glue (also run on Windows 11 ARM64 with MSVC).
 
 `tests/native/android` is the previous instrumented harness. It fakes the untyped Android SDK
 and has not been updated for the generated glue; it does not compile against this release.
