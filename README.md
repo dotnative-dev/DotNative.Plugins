@@ -34,8 +34,7 @@ var plugin = services.Svg;
 The getter calls `GetRequiredService<ISvg>()` on every access. Register the plugin
 with `AddSvg()` before building the provider.
 
-A `net10.0` application uses the property syntax with C# 14 or later. A `net9.0`
-application uses `services.Svg()`.
+Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 
 ## Direct use (no registration)
 
