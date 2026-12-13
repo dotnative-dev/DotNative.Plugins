@@ -1023,12 +1023,17 @@ public static class SecureStorage
     )
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Platform is NativePlatform.IOS or NativePlatform.Android
-            ? new ChannelSecureStorage(
+        if (target.Platform is NativePlatform.IOS or NativePlatform.Android)
+            return new ChannelSecureStorage(
                 channels ?? throw new ArgumentNullException(nameof(channels)),
                 applicationId
-            )
-            : new SystemSecureStorage(applicationId ?? DesktopName(), target);
+            );
+        // A desktop renderer on another machine than this process: the OS store is the
+        // renderer's, so the call goes through the native desktop plugin (Platform/Mac,
+        // Windows, Linux). A local desktop target keeps using the OS store directly.
+        if (channels is not null && target.Platform != PresentationTarget.Local.Platform)
+            return new ChannelSecureStorage(channels, applicationId ?? DesktopName());
+        return new SystemSecureStorage(applicationId ?? DesktopName(), target);
     }
 
     private static string DesktopName()

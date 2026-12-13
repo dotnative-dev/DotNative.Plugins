@@ -45,6 +45,20 @@ needs a DotNative checkout that contains the generator (`-p:DotNativeSourceRoot=
 `PackageReference` fallback gains it with the next DotNative release. Wire tests:
 `dotnet run --project tests/DotNative.SecureStorage.Tests -p:DotNativeSourceRoot=../dotNative`.
 
+## Native desktop plugin
+
+`Platform/Mac` (Keychain), `Platform/Windows` (Credential Manager, `CredWriteW`/`CredReadW`/`CredDeleteW`/`CredEnumerateW`)
+and `Platform/Linux` (Secret Service through libsecret's synchronous API, loaded at run time, so no
+libsecret headers are needed to build) implement the same contract for a desktop renderer. They store
+items exactly like the managed `SystemSecureStorage` (macOS service = application ID, account = key;
+Windows `DotNative/<app>/<key>`; Linux schema `org.dotnative.SecureStorage`), so both see the same
+secrets. `SecureStorage.Create(channels, target, id)` uses them when the desktop target is not the
+machine of the process (previously `PlatformNotSupportedException`); a local desktop target keeps
+calling the OS store directly (with the cross-process lock). Store calls run on a worker thread, never
+the UI thread. Windows limits a secret to 2560 UTF-8 bytes (`invalid_argument`), Linux rejects NUL.
+Host tests: `tests/native/secure-storage-host-test.cpp` (in-memory store, or the real Windows store
+with `-DREAL_BACKEND`) and `tests/native/mac-keychain-smoke.swift` (real Keychain).
+
 ## Direct use
 
 `SecureStorage.Create(channels, target, applicationId: null)` creates the correct

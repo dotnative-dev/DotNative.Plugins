@@ -15,6 +15,7 @@ var tests = new (string Name, Action Run)[]
     ("managed validation", Validation),
     ("handshake once per session; mismatch surfaces; legacy native tolerated", Handshake),
     ("cancellation before reply", Cancellation),
+    ("a remote desktop target goes through the native desktop plugin", RemoteDesktop),
 };
 foreach (var (name, run) in tests)
 {
@@ -180,6 +181,27 @@ static void Cancellation()
     catch (OperationCanceledException) { }
 }
 
+static void RemoteDesktop()
+{
+    using var f = new Fixture(NativeKind.Typed);
+    var remote = new PresentationTarget(
+        PresentationTarget.Local.Platform == NativePlatform.Windows
+            ? NativePlatform.Linux
+            : NativePlatform.Windows
+    );
+    var storage = SecureStorage.Create(f.Channels, remote, "remote.app");
+    f.Run(storage.WriteAsync("k", "v"));
+    Check(f.Run(storage.ReadAsync("k")) == "v", "read back");
+    Check(f.Transport.Args("write", 0)["applicationId"] as string == "remote.app", "application id");
+    // Without channels a remote desktop target is still refused, as before.
+    try
+    {
+        SecureStorage.Create(null, remote, "remote.app");
+        throw new Exception("Expected PlatformNotSupportedException");
+    }
+    catch (PlatformNotSupportedException) { }
+}
+
 internal enum NativeKind { Typed, Legacy }
 
 internal sealed class Fixture : IDisposable
@@ -197,6 +219,7 @@ internal sealed class Fixture : IDisposable
         Storage = new ChannelSecureStorage(channels, applicationId);
     }
 
+    public IPlatformChannels Channels => channels;
     public Dispatcher Dispatcher { get; }
     public FakeNative Transport { get; }
     public ISecureStorage Storage { get; }

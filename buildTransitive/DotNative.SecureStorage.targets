@@ -4,6 +4,19 @@
     <DotNativeNativeFramework Include="Security" />
     <DotNativePluginEntry Include="SecureStoragePlugin" />
   </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Mac/*.swift" />
+    <DotNativeNativeFramework Include="Security" />
+    <DotNativePluginEntry Include="SecureStoragePlugin" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Windows/*.cpp" />
+    <DotNativePluginEntry Include="SecureStoragePlugin" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-')) and '$(RuntimeIdentifier)' != 'linux-bionic-arm64'">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Linux/*.cpp" />
+    <DotNativePluginEntry Include="SecureStoragePlugin" />
+  </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-bionic-arm64' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64'">
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Android/*.kt" />
     <DotNativeAndroidGradle Include="$(MSBuildThisFileDirectory)../Platform/Android/dependencies.gradle" />
