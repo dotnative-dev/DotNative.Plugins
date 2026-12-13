@@ -6,7 +6,7 @@ namespace DotNative.Preferences;
 /// <summary>
 /// Desktop preferences: the native <c>dotnative.preferences</c> channel, with a one-time copy of
 /// an existing <see cref="FilePreferences"/> store into it, and <see cref="FilePreferences"/>
-/// itself when no native plugin is registered (<c>missing_plugin</c>).
+/// itself when no native plugin is registered (<c>missing_plugin</c>) or the host has no plugin support (<c>unavailable</c>).
 /// </summary>
 internal sealed class DesktopPreferences : IPreferences
 {
@@ -71,13 +71,21 @@ internal sealed class DesktopPreferences : IPreferences
             {
                 return await operation(native).ConfigureAwait(false);
             }
-            catch (PluginException error) when (error.Code == "missing_plugin")
+            catch (PluginException error) when (IsNativeUnavailable(error))
             {
                 useFile = true;
             }
         }
         return await operation(file).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// True when there is no native preferences channel to talk to: a host without plugin
+    /// support (<c>unavailable</c>) or without this plugin (<c>missing_plugin</c>, also what the
+    /// contract handshake reports through the typed runtime).
+    /// </summary>
+    private static bool IsNativeUnavailable(PluginException error) =>
+        error.Code is "missing_plugin" or "unavailable";
 
     /// <summary>Runs the migration once; false when the native plugin is not there.</summary>
     private async Task<bool> Prepare(CancellationToken token)
@@ -96,7 +104,7 @@ internal sealed class DesktopPreferences : IPreferences
                 if (migrate)
                     await Migrate(token).ConfigureAwait(false);
             }
-            catch (PluginException error) when (error.Code == "missing_plugin")
+            catch (PluginException error) when (IsNativeUnavailable(error))
             {
                 useFile = true;
                 return false;
