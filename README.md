@@ -9,7 +9,7 @@ await services.GetRequiredService<IPdfViewer>().PresentAsync(
     progress: downloadProgress, cancellationToken: screenLifetime);
 ```
 
-`services.PdfViewer` is the net10/C#14 accessor; `services.PdfViewer()` is the net9 accessor. `IPdfViewer` works on both targets. `PresentAsync` downloads and presents a full-screen native viewer, and normally completes after closing and releasing the document. Cancellation stops download or requests native dismissal; the channel cancellation may complete before the native UI dismissal animation/cleanup finishes. A second presentation during cleanup returns `busy`, which callers may retry. Linux and other unsupported platforms fail explicitly with `PlatformNotSupportedException`.
+Requires .NET 10 SDK; targets net10.0. `services.PdfViewer` is the C# 14 accessor. `PresentAsync` downloads and presents a full-screen native viewer, and normally completes after closing and releasing the document. Cancellation stops download or requests native dismissal; the channel cancellation may complete before the native UI dismissal animation/cleanup finishes. A second presentation during cleanup returns `busy`, which callers may retry. Linux and other unsupported platforms fail explicitly with `PlatformNotSupportedException`.
 
 The application owns loading/error/retry UI, title, document URL and screen/account cancellation. Download bytes and optional content length are reported through `IProgress<PdfDownloadProgress>`. Native rendering has a loading indicator; parser/render errors fail the presentation task. There is no fake success or external-browser substitution. An external-open fallback is a separate explicit app action.
 
@@ -42,8 +42,7 @@ The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cach
 ## Validation
 
 ```sh
-dotnet run --project tests -f net10.0 --artifacts-path /tmp/pdf-tests
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests -f net9.0 --artifacts-path /tmp/pdf-tests
+dotnet run --project tests --artifacts-path /tmp/pdf-tests
 ```
 
 Managed tests cover the typed wire (against a legacy native without handshake and a handshaking native), URL/options, redirects, byte limits, corrupt cache, expiry/eviction, concurrent download, cancellation, exclusive presentation, native error invalidation and unavailable platforms. Native validation results and repeatable harness instructions are in `tests/native/README.md`. Emulator/simulator checks do not establish physical-device or whole-application readiness.
