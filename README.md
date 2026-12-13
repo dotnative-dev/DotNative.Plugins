@@ -2,7 +2,7 @@
 
 A standalone .NET implementation of Flutter's typed ARB localization pipeline. The behavior target is **Flutter 3.41.0 (`44a626f4f0`), Dart VM 3.11.0 and intl 0.20.2**. Flutter's implementation and executable output are the specification. There is no expected-difference allowlist.
 
-This repository is a sibling of `dotNative`. It has no DotNative or UI toolkit dependency. Runtime: .NET 8+. Generator: netstandard2.0 / Roslyn 4.8+. A packaged build-time report tool requires the .NET 8 runtime. The consuming app needs neither Flutter nor Dart.
+This repository is a sibling of `dotNative`. It has no DotNative or UI toolkit dependency. Requires .NET 10 SDK; targets net10.0. Generator: netstandard2.0 / Roslyn 4.8+. A packaged build-time report tool requires the .NET 10 runtime. The consuming app needs neither Flutter nor Dart.
 
 ## Install and use
 

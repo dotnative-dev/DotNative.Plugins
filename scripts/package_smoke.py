@@ -11,7 +11,7 @@ def run(args,expected=0):
 run(['dotnet','pack','src/DotNative.Localization','-c','Release','-m:1','-o','artifacts','-v:q'])
 (consumer/'NuGet.Config').write_text(f'''<configuration><packageSources><clear/><add key="local" value="{artifacts}"/><add key="nuget" value="https://api.nuget.org/v3/index.json"/></packageSources><config><add key="globalPackagesFolder" value="packages"/></config></configuration>''')
 # Keep package cache under artifacts rather than under project (where .cs files could be globbed).
-(consumer/'Consumer.csproj').write_text('''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><IsAotCompatible>true</IsAotCompatible></PropertyGroup><ItemGroup><PackageReference Include="DotNative.Localization" Version="0.1.0-preview.2"/><AdditionalFiles Include="arb/*.arb"/></ItemGroup></Project>''')
+(consumer/'Consumer.csproj').write_text('''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><IsAotCompatible>true</IsAotCompatible></PropertyGroup><ItemGroup><PackageReference Include="DotNative.Localization" Version="0.1.0-preview.2"/><AdditionalFiles Include="arb/*.arb"/></ItemGroup></Project>''')
 cache=consumer/'packages/dotnative.localization'
 if cache.exists():shutil.rmtree(cache)
 shutil.copytree(root/'fixtures/arb',consumer/'arb',dirs_exist_ok=True)
@@ -35,7 +35,7 @@ Console.WriteLine("Package consumer and NativeAOT smoke passed.");
 run(['dotnet','build',str(consumer/'Consumer.csproj'),'-m:1','-v:q'])
 shutil.copy(consumer/'obj/untranslated.json',root/'fixtures/results/csharp-untranslated.json')
 report=json.loads((consumer/'obj/untranslated.json').read_text());assert 'fallback' in report['ru'];assert 'empty' not in report.get('ru',[])
-run(['dotnet',str(consumer/'bin/Debug/net8.0/Consumer.dll')])
+run(['dotnet',str(consumer/'bin/Debug/net10.0/Consumer.dll')])
 # Invalid ARB must fail the actual consuming build with the generator's diagnostic.
 path=consumer/'arb/app_en.arb'; original=path.read_text();path.write_text((root/'fixtures/broken/app_en.arb').read_text())
 try:
