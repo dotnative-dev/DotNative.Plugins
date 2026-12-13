@@ -1,6 +1,6 @@
 import AppKit
 
-/// Implements the generated `ShareApi` (see Contracts.g.swift, generated from ShareContract.cs).
+/// Implements the generated `ShareApi` (see DotNative.Share.Contracts.g.swift, generated from ShareContract.cs).
 @MainActor final class SharePlugin: NSObject, ShareApi, @preconcurrency NSSharingServicePickerDelegate {
     private static var instance: SharePlugin?
     private var picker: NSSharingServicePicker?

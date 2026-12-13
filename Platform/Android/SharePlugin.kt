@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 
 /**
- * Implements the generated [ShareApi] (Contracts.g.kt, generated from ShareContract.cs). The
+ * Implements the generated [ShareApi] (DotNative.Share.Contracts.g.kt, generated from ShareContract.cs). The
  * chooser is started from the main looper; the call completes once it has been presented.
  */
 class SharePlugin(private val activity: Activity) : ShareApi {

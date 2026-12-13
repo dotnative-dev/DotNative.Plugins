@@ -1,11 +1,11 @@
 #include <gtk/gtk.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.Share.Contracts.g.hpp"
 #include <memory>
 #include <optional>
 #include <string>
 namespace {
-// Implements the generated ShareApi (Contracts.g.hpp, generated from ShareContract.cs).
+// Implements the generated ShareApi (DotNative.Share.Contracts.g.hpp, generated from ShareContract.cs).
 // Linux desktops have no system share sheet, so sharing copies the text to the clipboard
 // and completes immediately. The subject has no clipboard equivalent and is ignored.
 // Runs on the GTK main thread.

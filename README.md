@@ -45,7 +45,7 @@ Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 
 The `dotnative.share` channel is declared once in `ShareContract.cs`. The managed
 client is produced by the DotNative contracts generator at build time and the
-native protocols (`Platform/*/Contracts.g.*`, `dotnative/contracts.lock`) with
+native protocols (`Platform/*/DotNative.Share.Contracts.g.*`, `dotnative/contracts.lock`) with
 `dotnative plugin generate`. The wire format is unchanged from earlier releases.
 The generator ships with the next DotNative release; until then the NuGet
 `DotNative` fallback reference does not build this plugin from source, so build

@@ -5,7 +5,7 @@
 #include <winrt/base.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.Share.Contracts.g.hpp"
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,7 +27,7 @@ std::wstring Wide(const std::string& utf8) {
   MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,utf8.data(),static_cast<int>(utf8.size()),wide.data(),size);
   return wide;
 }
-// Implements the generated ShareApi (Contracts.g.hpp, generated from ShareContract.cs).
+// Implements the generated ShareApi (DotNative.Share.Contracts.g.hpp, generated from ShareContract.cs).
 // The Windows share UI is the DataTransferManager flyout of the host window
 // (IDataTransferManagerInterop::ShowShareUIForWindow). Windows reports no dismissal to the app, so the
 // request completes once the system asks for the data to share (the flyout is on screen), not when the

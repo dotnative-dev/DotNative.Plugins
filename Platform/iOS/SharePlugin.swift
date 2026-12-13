@@ -1,6 +1,6 @@
 import UIKit
 
-/// Implements the generated `ShareApi` (see Contracts.g.swift, generated from ShareContract.cs).
+/// Implements the generated `ShareApi` (see DotNative.Share.Contracts.g.swift, generated from ShareContract.cs).
 @MainActor final class SharePlugin: ShareApi {
     private static var instance: SharePlugin?
     private var presentation: UIActivityViewController?
