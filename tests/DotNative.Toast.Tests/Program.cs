@@ -14,7 +14,9 @@ InvalidMessagesNeverReachNative();
 NativeErrorsPassThrough();
 CancellationCompletesImmediately();
 ContractMismatchSurfaces();
-DesktopUsesOverlayNotNative();
+DesktopUsesNativePopup();
+DesktopFallsBackToBannerWithoutNative();
+DesktopNativeErrorsAreNotSwallowed();
 Console.WriteLine("Toast tests passed");
 
 static void WireCompatibility(NativeKind kind)
@@ -104,16 +106,55 @@ static void ContractMismatchSurfaces()
     Check(!f.Transport.Packets.Any(p => p.Method == "show"));
 }
 
-static void DesktopUsesOverlayNotNative()
+static void DesktopUsesNativePopup()
 {
     foreach (var platform in new[] { NativePlatform.Windows, NativePlatform.Linux })
     {
+        // With the native plugin present the desktop toast is the native channel call, same wire
+        // as the mobile one, and the managed banner is not shown.
         using var f = new Fixture(NativeKind.Typed, platform);
+        Pump(f.Toast.ShowAsync("desktop"), f.Dispatcher);
+        Check(f.Overlays.Shown == 0);
+        Check(f.Transport.Packets.Count(p => p.Method == "show") == 1);
+    }
+}
+
+static void DesktopFallsBackToBannerWithoutNative()
+{
+    foreach (var platform in new[] { NativePlatform.Windows, NativePlatform.Linux })
+    {
+        using var f = new Fixture(NativeKind.Absent, platform);
         var task = f.Toast.ShowAsync("desktop");
-        Check(f.Overlays.Shown == 1);
+        PumpUntil(() => f.Overlays.Shown == 1, f.Dispatcher);
         f.Overlays.DismissAll();
         Pump(task, f.Dispatcher);
-        Check(f.Transport.Packets.Count == 0);
+        Check(f.Transport.Packets.Any(p => p.Method == "show"));
+    }
+    // Mobile never falls back: a missing native is an error there.
+    using var mobile = new Fixture(NativeKind.Absent, NativePlatform.IOS);
+    try
+    {
+        Pump(mobile.Toast.ShowAsync("x"), mobile.Dispatcher);
+        throw new Exception("Expected failure");
+    }
+    catch (PluginException error)
+    {
+        Check(error.Code == "missing_plugin" && mobile.Overlays.Shown == 0);
+    }
+}
+
+static void DesktopNativeErrorsAreNotSwallowed()
+{
+    using var f = new Fixture(NativeKind.Typed, NativePlatform.Linux);
+    f.Transport.Fail = ("invalid_argument", "A message and an active window are required");
+    try
+    {
+        Pump(f.Toast.ShowAsync("x"), f.Dispatcher);
+        throw new Exception("Expected failure");
+    }
+    catch (PluginException error)
+    {
+        Check(error.Code == "invalid_argument" && f.Overlays.Shown == 0);
     }
 }
 
@@ -181,6 +222,9 @@ enum NativeKind
 
     /// <summary>Generated native: answers describe with the contract hash.</summary>
     Typed,
+
+    /// <summary>No native plugin registered at all: every request is answered missing_plugin.</summary>
+    Absent,
 }
 
 sealed class Dispatcher : IUiDispatcher
@@ -284,7 +328,7 @@ sealed class ToastTransport(NativeKind kind) : IPluginTransport
             );
         if (channel == Ids.Meta.Value)
         {
-            if (kind == NativeKind.Legacy)
+            if (kind != NativeKind.Typed)
                 Send(packet, 1, new Dictionary<string, object?> { ["code"] = "missing_plugin", ["message"] = "No native plugin is registered for this channel." });
             else
                 Send(
@@ -301,6 +345,11 @@ sealed class ToastTransport(NativeKind kind) : IPluginTransport
         }
         if (method != "show")
             throw new Exception("Unexpected method " + method);
+        if (kind == NativeKind.Absent)
+        {
+            Send(packet, 1, new Dictionary<string, object?> { ["code"] = "missing_plugin", ["message"] = "No native plugin is registered for this channel." });
+            return;
+        }
         if (Hold)
         {
             _held = packet;

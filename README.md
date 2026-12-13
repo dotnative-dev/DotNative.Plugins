@@ -12,15 +12,17 @@ await services.Toast.ShowAsync("Lozinka je sačuvana");
 | Android | `android.widget.Toast`, centered |
 | iOS | `UIView` over the key window |
 | macOS | `NSView` over the presenter |
-| Windows | DotNative banner above the application |
-| Linux | DotNative banner above the application |
+| Windows | Owned popup window that never takes focus, centered over the host window |
+| Linux | Non-modal `GtkPopover` attached to the host window, centered (GTK 4) |
 
 The call completes when the message is on screen. It disappears after about
 two seconds. On iOS, macOS, Windows and Linux a tap dismisses it sooner.
 
-Windows and Linux draw a `ToastBanner` through `IOverlayPresenter`, so the
-message is a DotNative component above the application tree. Android, iOS and
-macOS keep the native window toast.
+Windows and Linux use the same `dotnative.toast` channel as the other
+platforms. Only one toast is on screen: a new `ShowAsync` replaces the current
+one. If a host has no native Toast plugin registered (the call answers
+`missing_plugin`), Windows and Linux fall back to a `ToastBanner` drawn through
+`IOverlayPresenter`, a DotNative component above the application tree.
 
 ## Typed channel contract
 

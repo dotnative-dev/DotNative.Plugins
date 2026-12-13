@@ -54,8 +54,23 @@ internal sealed class ToastService(
             throw new ArgumentOutOfRangeException(nameof(message));
 
         return IsDesktop
-            ? new DesktopToast(overlays).ShowAsync(message, cancellationToken)
+            ? ShowDesktopAsync(message, cancellationToken)
             : api.ShowAsync(message, cancellationToken);
+    }
+
+    // Windows and Linux show a native popup. A host without the native plugin (for example a
+    // custom host that does not compile Platform/Windows or Platform/Linux) answers
+    // missing_plugin; the DotNative banner above the application tree stands in then.
+    private async Task ShowDesktopAsync(string message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await api.ShowAsync(message, cancellationToken);
+        }
+        catch (PluginException error) when (error.Code == "missing_plugin")
+        {
+            await new DesktopToast(overlays).ShowAsync(message, cancellationToken);
+        }
     }
 }
 
