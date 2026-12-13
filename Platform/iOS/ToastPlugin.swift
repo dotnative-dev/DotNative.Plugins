@@ -1,32 +1,23 @@
 import UIKit
 
-@MainActor final class ToastPlugin {
+/// Implements the generated `ToastApi` (see Contracts.g.swift, generated from ToastContract.cs).
+@MainActor final class ToastPlugin: ToastApi {
     private static var instance: ToastPlugin?
     static func register() {
         if instance == nil {
-            instance = ToastPlugin()
+            let plugin = ToastPlugin()
+            instance = plugin
+            ToastApiChannel.register(plugin)
         }
     }
 
-    private init() {
-        let channel = NativeChannels.channel("dotnative.toast")
-        channel.handle("show") {
-            [weak self] arguments, reply in
-            self?.show(arguments, reply)
-                ?? reply.failure("unavailable", "Toast plugin is unavailable")
-        }
-    }
-
-    private func show(_ arguments: PluginValue, _ reply: PluginReply) {
-        let fields = arguments.fields
-        guard let message = fields["message"]?.string, !message.isEmpty, message.count <= 2_000,
+    func show(message: String) async throws {
+        guard !message.isEmpty, message.count <= 2_000,
             let window = NativeChannels.presenter?.view.window
         else {
-            reply.failure("invalid_argument", "A message and an active window are required")
-            return
+            throw ChannelFailure("invalid_argument", "A message and an active window are required")
         }
         ToastOverlay.show(message, in: window)
-        reply.success()
     }
 }
 

@@ -25,6 +25,7 @@ public static class ToastServices
     public static IServiceCollection AddToast(
         this IServiceCollection services)
     {
+        services.AddToastApi();
         services.TryAddSingleton<IToast, ToastService>();
         return services;
     }
@@ -35,13 +36,11 @@ public static class ToastServices
 // ─────────────────────────────────────────────────────────────
 
 internal sealed class ToastService(
-    IPlatformChannels channels,
+    IToastApi api,
     PresentationTarget target,
     IOverlayPresenter overlays
 ) : IToast
 {
-    private const string ChannelName = "dotnative.toast";
-
     private bool IsDesktop =>
         target.Platform is NativePlatform.Windows or NativePlatform.Linux;
 
@@ -56,10 +55,7 @@ internal sealed class ToastService(
 
         return IsDesktop
             ? new DesktopToast(overlays).ShowAsync(message, cancellationToken)
-            : channels.Get(ChannelName).InvokeAsync(
-                "show",
-                new Dictionary<string, object?> { ["message"] = message },
-                cancellationToken);
+            : api.ShowAsync(message, cancellationToken);
     }
 }
 

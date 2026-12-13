@@ -22,6 +22,16 @@ Windows and Linux draw a `ToastBanner` through `IOverlayPresenter`, so the
 message is a DotNative component above the application tree. Android, iOS and
 macOS keep the native window toast.
 
+## Typed channel contract
+
+The channel `dotnative.toast` (v1) is declared in `ToastContract.cs`. The native
+`Contracts.g.*` files and `dotnative/contracts.lock` are generated from it with
+`dotnative plugin generate`; do not edit them. The wire format (method `show`,
+argument `{message}`) is unchanged, so earlier natives and managed code keep
+working. Building the contract needs the DotNative generator: set
+`DotNativeSourceRoot` to a DotNative checkout. The `PackageReference` fallback
+gains the generator with the next DotNative release.
+
 ## Service access
 
 Import `DotNative.Toast` to access the plugin through `IServiceProvider`:

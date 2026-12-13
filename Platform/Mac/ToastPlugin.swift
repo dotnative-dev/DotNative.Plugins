@@ -1,29 +1,21 @@
 import AppKit
 
-@MainActor final class ToastPlugin {
+/// Implements the generated `ToastApi` (see Contracts.g.swift, generated from ToastContract.cs).
+@MainActor final class ToastPlugin: ToastApi {
     private static var instance: ToastPlugin?
     static func register() {
         if instance == nil {
-            instance = ToastPlugin()
+            let plugin = ToastPlugin()
+            instance = plugin
+            ToastApiChannel.register(plugin)
         }
     }
 
-    private init() {
-        let channel = NativeChannels.channel("dotnative.toast")
-        channel.handle("show") {
-            [weak self] arguments, reply in
-            self?.show(arguments, reply)
-                ?? reply.failure("unavailable", "Toast plugin is unavailable")
-        }
-    }
-
-    private func show(_ arguments: PluginValue, _ reply: PluginReply) {
-        let fields = arguments.fields
-        guard let message = fields["message"]?.string, !message.isEmpty, message.count <= 2_000,
+    func show(message: String) async throws {
+        guard !message.isEmpty, message.count <= 2_000,
             let view = NativeChannels.presenter?.view
         else {
-            reply.failure("invalid_argument", "A message and an active window are required")
-            return
+            throw ChannelFailure("invalid_argument", "A message and an active window are required")
         }
         let label = NSTextField(labelWithString: message)
         label.font = .systemFont(ofSize: 16)
@@ -44,7 +36,6 @@ import AppKit
             y: view.bounds.midY - toast.frame.height / 2
         )
         view.addSubview(toast)
-        reply.success()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             toast.removeFromSuperview()
         }

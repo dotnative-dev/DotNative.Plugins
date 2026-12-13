@@ -7,19 +7,25 @@ import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
 
-class ToastPlugin(private val activity: Activity) {
+/** Implements the generated [ToastApi] (Contracts.g.kt, generated from ToastContract.cs). */
+class ToastPlugin(private val activity: Activity) : ToastApi {
     init {
-        val channel = NativeChannels.channel("dotnative.toast")
-        channel.handle("show") { args, reply ->
-            val message = (args as? Map<*, *>)?.get("message") as? String
-            if (message.isNullOrBlank() || message.length > 2_000) {
-                reply.failure("invalid_argument", "A message of at most 2000 characters is required")
-                return@handle
-            }
-            activity.runOnUiThread {
-                show(message)
-                reply.success()
-            }
+        ToastApiChannel.register(this)
+    }
+
+    override fun show(message: String, result: NativeResult<Unit>) {
+        if (message.isBlank() || message.length > 2_000) {
+            result.failure(
+                NativeChannelException(
+                    "invalid_argument",
+                    "A message of at most 2000 characters is required",
+                )
+            )
+            return
+        }
+        activity.runOnUiThread {
+            show(message)
+            result.success(Unit)
         }
     }
 

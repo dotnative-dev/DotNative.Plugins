@@ -24,6 +24,7 @@
       Version="0.1.0-preview.10"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
+    <Compile Remove="tests/**" />
     <None Remove="Platform/**/*;buildTransitive/**/*" />
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
     <None Remove="README.md;ORIGIN.md;LICENSE;THIRD_PARTY_NOTICES" />
@@ -33,6 +34,23 @@
       PackagePath="%(Identity)"
     />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Toast.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!--
+    Typed contract (ToastContract.cs): the generator emits the managed client; the native sources
+    Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'
+    and are checked at build time (DNCH100). Local builds use the DotNative checkout in
+    DotNativeSourceRoot; the DotNative NuGet package gains the generator with its next release.
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>
