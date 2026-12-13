@@ -12,7 +12,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 
 /**
- * Implements the generated [FirebaseBridge] (Contracts.g.kt, generated from FirebaseContract.cs).
+ * Implements the generated [FirebaseBridge] (DotNative.Firebase.Contracts.g.kt, generated from FirebaseContract.cs).
  * The notification stream stays an untyped event channel: its wire name
  * `dotnative.firebase.messages` differs from a typed stream's `dotnative.firebase#messages`.
  */

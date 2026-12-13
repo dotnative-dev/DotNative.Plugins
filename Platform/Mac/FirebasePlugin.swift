@@ -8,7 +8,7 @@ import ObjectiveC
 import AppKit
 import UserNotifications
 
-/// Implements the generated `FirebaseBridge` (see Contracts.g.swift, generated from
+/// Implements the generated `FirebaseBridge` (see DotNative.Firebase.Contracts.g.swift, generated from
 /// FirebaseContract.cs). The notification stream stays an untyped event channel: its wire name
 /// `dotnative.firebase.messages` differs from a typed stream's `dotnative.firebase#messages`.
 @MainActor final class FirebasePlugin: FirebaseBridge {
