@@ -21,8 +21,7 @@ Without that key, `canOpenURL` reports Google Maps as missing.
 ## Service access
 
 Import `DotNative.MapLauncher` and register `AddMapLauncher()` before building
-the provider. `services.MapLauncher` is the C# 14 property on `net10.0`.
-`services.MapLauncher()` is the method on `net9.0`.
+the provider. `services.MapLauncher` is a C# 14 property. Requires .NET 10 SDK; targets `net10.0`.
 
 ## Typed channel contract
 
