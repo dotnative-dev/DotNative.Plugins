@@ -8,28 +8,37 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 
+/**
+ * Implements the generated [CognitoHostedUiApi] (Contracts.g.kt, generated from
+ * CognitoHostedUiContract.cs). Requests arrive on the main looper.
+ */
+private class CognitoHostedUiPlugin(private val activity: Activity) : CognitoHostedUiApi {
+    override fun signIn(
+        operationId: String,
+        url: String,
+        host: String,
+        scheme: String,
+        private: Boolean,
+        result: NativeResult<String>,
+    ) {
+        // Managed code cancelled the call: dismiss the browser session of this operation.
+        result.onCancel { HostedSignIn.cancel(operationId) }
+        if (result.isCancelled) return
+        HostedSignIn.start(activity, operationId, url, host, scheme) { value, error ->
+            if (value != null) result.success(value)
+            else result.failure(NativeChannelException(error ?: "authentication_failed", error ?: "Authentication failed"))
+        }
+    }
+
+    override fun cancel(operationId: String, result: NativeResult<Unit>) {
+        HostedSignIn.cancel(operationId)
+        result.success(Unit)
+    }
+}
+
 @Suppress("unused")
 fun CognitoPlugin(activity: Activity) {
-    NativeChannels.channel("dotnative.cognito").handle("cancel") { arguments, reply ->
-        val id = (arguments as? Map<*, *>)?.get("operationId") as? String
-        if (id != null) HostedSignIn.cancel(id)
-        reply.success(null)
-    }
-    NativeChannels.channel("dotnative.cognito").handle("signIn") { arguments, reply ->
-        val fields = arguments as? Map<*, *>
-        val id = fields?.get("operationId") as? String
-        val url = fields?.get("url") as? String
-        val host = fields?.get("host") as? String
-        val scheme = fields?.get("scheme") as? String
-        if (id == null || url == null || host == null || scheme == null) {
-            reply.failure("invalid_arguments", "Expected authentication URL, host and scheme")
-            return@handle
-        }
-        HostedSignIn.start(activity, id, url, host, scheme) { value, error ->
-            if (value != null) reply.success(value)
-            else reply.failure(error ?: "authentication_failed", error ?: "Authentication failed")
-        }
-    }
+    CognitoHostedUiApiChannel.register(CognitoHostedUiPlugin(activity))
 }
 
 private object HostedSignIn {

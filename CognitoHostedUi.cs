@@ -4,11 +4,17 @@ using DotNative.Plugins;
 
 namespace DotNative.Cognito;
 
-public sealed class CognitoHostedUi(IPlatformChannels channels, CognitoHostedUiConfiguration configuration)
-    : ICognitoHostedUi
+public sealed class CognitoHostedUi : ICognitoHostedUi
 {
-    private const string Channel = "dotnative.cognito";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private readonly ICognitoHostedUiApi api;
+    private readonly CognitoHostedUiConfiguration configuration;
+
+    public CognitoHostedUi(IPlatformChannels channels, CognitoHostedUiConfiguration configuration)
+        : this(new CognitoHostedUiApiClient(channels), configuration) { }
+
+    internal CognitoHostedUi(ICognitoHostedUiApi api, CognitoHostedUiConfiguration configuration) =>
+        (this.api, this.configuration) = (api, configuration);
 
     public async Task<CognitoTokens> SignInAsync(
         CognitoProvider provider,
@@ -26,33 +32,26 @@ public sealed class CognitoHostedUi(IPlatformChannels channels, CognitoHostedUiC
         );
         var redirect = new Uri(configuration.RedirectUri);
         var operationId = Guid.NewGuid().ToString("N");
-        object? result;
+        string result;
         try
         {
-        result = await channels
-            .Get(Channel)
-            .InvokeAsync(
-                "signIn",
-                new Dictionary<string, object?>
-                {
-                    ["operationId"] = operationId,
-                    ["url"] = authorize.AbsoluteUri,
-                    ["host"] = configuration.Host,
-                    ["scheme"] = redirect.Scheme,
-                    ["private"] = configuration.PreferPrivateSession,
-                },
+            result = await api.SignInAsync(
+                operationId,
+                authorize.AbsoluteUri,
+                configuration.Host,
+                redirect.Scheme,
+                configuration.PreferPrivateSession,
                 cancellationToken
             );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            try { await channels.Get(Channel).InvokeAsync("cancel", new Dictionary<string, object?> { ["operationId"] = operationId }, cleanup.Token); }
+            try { await api.CancelAsync(operationId).WaitAsync(TimeSpan.FromSeconds(3)); }
             catch { /* Cancellation remains the result even if the native host has already gone away. */ }
             throw;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (result is not string callback || !Uri.TryCreate(callback, UriKind.Absolute, out var callbackUri))
+        if (!Uri.TryCreate(result, UriKind.Absolute, out var callbackUri))
             throw new InvalidDataException("Invalid authentication callback.");
         var code = CognitoAuthorization.ReadAuthorizationCode(callbackUri, redirect, state);
         using var response = await Http.PostAsync(

@@ -13,7 +13,11 @@ public static class CognitoServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         services.TryAddSingleton(configuration);
-        services.TryAddSingleton<ICognitoHostedUi, CognitoHostedUi>();
+        services.AddCognitoHostedUiApi();
+        services.TryAddSingleton<ICognitoHostedUi>(provider => new CognitoHostedUi(
+            provider.GetRequiredService<ICognitoHostedUiApi>(),
+            provider.GetRequiredService<CognitoHostedUiConfiguration>()
+        ));
         return services;
     }
 }

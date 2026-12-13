@@ -86,6 +86,8 @@ using (var request = new HttpRequestMessage(HttpMethod.Post, "https://fixture.ex
         new Amazon.Runtime.ImmutableCredentials("TESTACCESS", "test-secret", "test-session"), default); throw new Exception("Origin accepted"); }
     catch (ArgumentException) { }
 }
+HostedUiWireTests.Run();
+Console.WriteLine("PASS hosted UI wire contract (untyped-compatible requests, cancellation, errors)");
 Console.WriteLine("PASS hosted UI callback hardening and AWS SDK execute-api payload/session signing");
 
 static void Expect<T>(Action action)

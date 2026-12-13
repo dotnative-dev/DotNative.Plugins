@@ -1,46 +1,47 @@
 import AuthenticationServices
 import UIKit
 
-@MainActor final class CognitoPlugin {
+/// Implements the generated `CognitoHostedUiApi` (see Contracts.g.swift, generated from
+/// CognitoHostedUiContract.cs). Presentation and replies run on the main actor.
+@MainActor final class CognitoPlugin: CognitoHostedUiApi {
     private static var instance: CognitoPlugin?
 
     static func register() {
-        if instance == nil {
-            instance = CognitoPlugin()
+        guard instance == nil else { return }
+        let plugin = CognitoPlugin()
+        instance = plugin
+        CognitoHostedUiApiChannel.register(plugin)
+    }
+
+    func signIn(operationId: String, url: String, host: String, scheme: String, private preferPrivate: Bool)
+        async throws -> String
+    {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                // The call was cancelled (or the session reset) before this task started.
+                if Task.isCancelled {
+                    continuation.resume(throwing: ChannelFailure("authentication_cancelled", "authentication_cancelled"))
+                    return
+                }
+                HostedSignIn.start(
+                    id: operationId, url: url, host: host, scheme: scheme, preferPrivate: preferPrivate
+                ) { value, error in
+                    if let value {
+                        continuation.resume(returning: value)
+                    } else {
+                        continuation.resume(
+                            throwing: ChannelFailure(error ?? "authentication_failed", error ?? "Authentication failed"))
+                    }
+                }
+            }
+        } onCancel: {
+            // Managed code cancelled the call: dismiss the browser session of this operation.
+            Task { @MainActor in HostedSignIn.cancel(id: operationId) }
         }
     }
 
-    private init() {
-        NativeChannels.channel("dotnative.cognito").handle("cancel") { arguments, reply in
-            if let id = arguments.fields["operationId"]?.string { HostedSignIn.cancel(id: id) }
-            reply.success(.null)
-        }
-        NativeChannels.channel("dotnative.cognito").handle("signIn") { arguments, reply in
-            let fields = arguments.fields
-            guard
-                let operationId = fields["operationId"]?.string,
-                let url = fields["url"]?.string,
-                let host = fields["host"]?.string,
-                let scheme = fields["scheme"]?.string
-            else {
-                reply.failure("invalid_arguments", "Expected authentication URL, host and scheme")
-                return
-            }
-            let preferPrivate: Bool
-            if let raw = fields["private"], case .bool(let value) = raw {
-                preferPrivate = value
-            } else {
-                preferPrivate = false
-            }
-            HostedSignIn.start(id: operationId, url: url, host: host, scheme: scheme, preferPrivate: preferPrivate) {
-                value, error in
-                if let value {
-                    reply.success(.string(value))
-                } else {
-                    reply.failure(error ?? "authentication_failed", error ?? "Authentication failed")
-                }
-            }
-        }
+    func cancel(operationId: String) async throws {
+        HostedSignIn.cancel(id: operationId)
     }
 }
 
