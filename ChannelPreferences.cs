@@ -2,28 +2,35 @@ using DotNative.Plugins;
 
 namespace DotNative.Preferences;
 
-internal sealed class ChannelPreferences(IPlatformChannels channels, string? applicationId)
-    : IPreferences
+internal sealed class ChannelPreferences(IPreferencesApi api, string? applicationId) : IPreferences
 {
     private readonly string? applicationId = applicationId is null
         ? null
         : PlatformGuard.Namespace(applicationId);
-    private readonly MethodChannel channel = channels.Get("dotnative.preferences");
 
-    private Task<object?> Invoke(string method, string? key, object? value, CancellationToken token)
+    private static string Key(string key)
     {
-        if (
-            key is not null
-            && (string.IsNullOrWhiteSpace(key) || key.Length > 1024 || key.Contains('\0'))
-        )
+        if (string.IsNullOrWhiteSpace(key) || key.Length > 1024 || key.Contains('\0'))
             throw new ArgumentException("Invalid preference key.", nameof(key));
-        var arguments = new Dictionary<string, object?> { ["key"] = key, ["value"] = value };
-        if (applicationId is not null)
-            arguments["applicationId"] = applicationId;
-        return channel.InvokeAsync(method, arguments, token);
+        return key;
     }
 
-    public async Task<T> GetAsync<T>(
+    // Reads are synchronous on the wire (one lookup on the native UI thread). The public API
+    // stays asynchronous and reports every failure through the returned task.
+    private static Task<TResult> Run<TResult>(CancellationToken token, Func<TResult> work)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(work());
+        }
+        catch (Exception error)
+        {
+            return Task.FromException<TResult>(error);
+        }
+    }
+
+    public Task<T> GetAsync<T>(
         string key,
         T fallback,
         CancellationToken cancellationToken = default
@@ -37,23 +44,31 @@ internal sealed class ChannelPreferences(IPlatformChannels channels, string? app
             && typeof(T) != typeof(double)
             && typeof(T) != typeof(string[])
         )
-            throw new ArgumentException("Unsupported preference type.");
-        var value = await Invoke("get", key, null, cancellationToken).ConfigureAwait(false);
-        if (value is null)
-            return fallback;
-        object result = value switch
-        {
-            long n when typeof(T) == typeof(int) => checked((int)n),
-            IReadOnlyList<object?> items when typeof(T) == typeof(string[]) => items
-                .Select(item =>
-                    item as string ?? throw new InvalidDataException("Invalid preference array.")
-                )
-                .ToArray(),
-            _ => value,
-        };
-        return result is T typed
-            ? typed
-            : throw new InvalidDataException("Preference type mismatch.");
+            return Task.FromException<T>(new ArgumentException("Unsupported preference type."));
+        return Run(
+            cancellationToken,
+            () =>
+            {
+                Key(key);
+                try
+                {
+                    object? value =
+                        typeof(T) == typeof(string) ? api.GetString(key, applicationId)
+                        : typeof(T) == typeof(bool) ? api.GetBool(key, applicationId)
+                        : typeof(T) == typeof(int)
+                            ? api.GetInteger(key, applicationId) is { } n ? checked((int)n)
+                                : null
+                        : typeof(T) == typeof(long) ? api.GetInteger(key, applicationId)
+                        : typeof(T) == typeof(double) ? api.GetDouble(key, applicationId)
+                        : api.GetStringList(key, applicationId);
+                    return value is null ? fallback : (T)value;
+                }
+                catch (PreferenceTypeMismatchException)
+                {
+                    throw new InvalidDataException("Preference type mismatch.");
+                }
+            }
+        );
     }
 
     public async Task SetAsync<T>(
@@ -68,17 +83,46 @@ internal sealed class ChannelPreferences(IPlatformChannels channels, string? app
             throw new ArgumentOutOfRangeException(nameof(value));
         if (value is string[] items && items.Any(item => item is null))
             throw new ArgumentException("Preference array cannot contain null.");
-        await Invoke("set", key, value, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        Key(key);
+        await (
+            value switch
+            {
+                string s => api.SetStringAsync(key, s, applicationId, cancellationToken),
+                bool b => api.SetBoolAsync(key, b, applicationId, cancellationToken),
+                int n => api.SetIntegerAsync(key, n, applicationId, cancellationToken),
+                long n => api.SetIntegerAsync(key, n, applicationId, cancellationToken),
+                double d => api.SetDoubleAsync(key, d, applicationId, cancellationToken),
+                _ => api.SetStringListAsync(
+                    key,
+                    (string[])(object)value,
+                    applicationId,
+                    cancellationToken
+                ),
+            }
+        ).ConfigureAwait(false);
     }
 
-    public async Task<bool> ContainsKeyAsync(
-        string key,
-        CancellationToken cancellationToken = default
-    ) => await Invoke("contains", key, null, cancellationToken).ConfigureAwait(false) is true;
+    public Task<bool> ContainsKeyAsync(string key, CancellationToken cancellationToken = default) =>
+        Run(
+            cancellationToken,
+            () =>
+            {
+                Key(key);
+                return api.Contains(key, applicationId);
+            }
+        );
 
-    public async Task RemoveAsync(string key, CancellationToken cancellationToken = default) =>
-        await Invoke("remove", key, null, cancellationToken).ConfigureAwait(false);
+    public async Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Key(key);
+        await api.RemoveAsync(key, applicationId, cancellationToken).ConfigureAwait(false);
+    }
 
-    public async Task ClearAsync(CancellationToken cancellationToken = default) =>
-        await Invoke("clear", null, null, cancellationToken).ConfigureAwait(false);
+    public async Task ClearAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await api.ClearAsync(applicationId, cancellationToken).ConfigureAwait(false);
+    }
 }

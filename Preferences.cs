@@ -272,12 +272,25 @@ public static class Preferences
     {
         ArgumentNullException.ThrowIfNull(target);
         return target.Platform is NativePlatform.IOS or NativePlatform.Android
-            ? new ChannelPreferences(
-                channels ?? throw new ArgumentNullException(nameof(channels)),
-                applicationId
-            )
+            ? CreateNative(channels, applicationId)
             : new FilePreferences(applicationId ?? DesktopName(), target);
     }
+
+    /// <summary>
+    /// Creates preferences backed by the native <c>dotnative.preferences</c> channel on any
+    /// platform. <see cref="Create"/> uses it on Android and iOS; on desktop it keeps the file
+    /// storage of <see cref="FilePreferences"/>, so existing data stays where it is. Call this to
+    /// opt a desktop app into the native store (UserDefaults, the Windows application-data
+    /// directory or the XDG config directory).
+    /// </summary>
+    public static IPreferences CreateNative(
+        IPlatformChannels? channels,
+        string? applicationId = null
+    ) =>
+        new ChannelPreferences(
+            new PreferencesApiClient(channels ?? throw new ArgumentNullException(nameof(channels))),
+            applicationId
+        );
 
     private static string DesktopName()
     {

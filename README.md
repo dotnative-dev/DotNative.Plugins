@@ -1,6 +1,6 @@
 # DotNative.Preferences
 
-Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses native channels backed by SharedPreferences on Android and UserDefaults on iOS; desktop keeps atomic file storage. Keys are isolated by application ID. These stores are for settings, not secrets.
+Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop keeps atomic file storage. Keys are isolated by application ID. These stores are for settings, not secrets.
 
 ```csharp
 var preferences = Preferences.Create(channels, target);
@@ -51,17 +51,35 @@ selects the property; the `#else` branch selects the method.
 Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
 builds only `net9.0`; it does not produce the .NET 10 assembly.
 
+## Typed channel contract
+
+`dotnative.preferences` (version 1) is declared in `PreferencesContract.cs`; the Swift, Kotlin
+and C++ protocols in `Platform/*/Contracts.g.*` and `dotnative/contracts.lock` are generated
+with `dotnative plugin generate --project .` (`--check` verifies them). Reads
+(`getString`, `getBool`, `getInteger`, `getDouble`, `getStringList`, `contains`) are synchronous
+native methods; `set*`, `remove` and `clear` are asynchronous. The public `IPreferences` API is unchanged.
+
+**Wire change.** The previous untyped protocol multiplexed every value type through `get` and
+`set` with a dynamic `value`, which a typed contract cannot express, so those two methods are
+now one per value type. `contains`, `remove` and `clear` keep their names and argument names.
+Native and managed code of this release must be used together (they are packaged together).
+
+Typed protocol errors: `type_mismatch` (the key holds another type; surfaces as
+`InvalidDataException`), `invalid_arguments`, `invalid_value`, `preferences_failed`.
+
+Building against a local DotNative checkout wires the generator in through
+`DotNativeSourceRoot`. The `PackageReference DotNative` fallback (0.1.0-preview.10) does not
+contain the generator yet; build from source until the next DotNative release.
+
 ## v0.1.0-preview.3 validation
 
-Android handlers reject missing/non-map arguments before accessing fields. The NuGet
-asset now includes Android/iOS sources and buildTransitive registration rules.
+Managed tests (`tests/Managed`) cover file storage and the typed channel against a fake native
+(wire shapes, sync reads, errors, cancellation, namespaces):
 
 ```sh
-dotnet run --project tests/Managed -f net10.0
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests/Managed -f net9.0
-ANDROID_HOME=/path/to/android/sdk bash tests/native/android/gradlew -p tests/native/android connectedDebugAndroidTest
+dotnet run --project tests/Managed -f net10.0 -p:DotNativeSourceRoot=../dotNative
+DOTNET_ROLL_FORWARD=Major dotnet run --project tests/Managed -f net9.0 -p:DotNativeSourceRoot=../dotNative
 ```
 
-The Android test uses real SharedPreferences with a channel/codec fixture; it checks
-malformed arguments, reopen persistence, namespace isolation and removal. It is not
-a complete host transport or application E2E test.
+`tests/native/android` is the previous instrumented harness. It fakes the untyped Android SDK
+and has not been updated for the generated glue; it does not compile against this release.

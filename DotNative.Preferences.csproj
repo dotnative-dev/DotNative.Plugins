@@ -40,6 +40,21 @@
     <None Remove="ORIGIN.md" />
     <None Include="ORIGIN.md" Pack="true" PackagePath="ORIGIN.md" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Preferences.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/**/*" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!-- Typed contract (PreferencesContract.cs): the generator emits the managed client; native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'.
+    In-repo builds get the generator through DotNativeSourceRoot; the NuGet DotNative package
+    gains it with the next DotNative release. -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>
