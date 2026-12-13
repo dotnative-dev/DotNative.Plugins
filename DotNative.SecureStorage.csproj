@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0-preview.3</Version>
+    <Version>0.1.0-preview.4</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginEntry>SecureStoragePlugin</DotNativePluginEntry>
     <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
@@ -23,7 +23,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-preview.10"
+      Version="0.1.0-beta.6"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <None Remove="README.md" />
