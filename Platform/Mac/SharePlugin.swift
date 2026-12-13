@@ -1,45 +1,58 @@
 import AppKit
 
-@MainActor final class SharePlugin: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+/// Implements the generated `ShareApi` (see Contracts.g.swift, generated from ShareContract.cs).
+@MainActor final class SharePlugin: NSObject, ShareApi, @preconcurrency NSSharingServicePickerDelegate {
     private static var instance: SharePlugin?
     private var picker: NSSharingServicePicker?
-    private var pendingReply: PluginReply?
+    private var pending: Pending?
     static func register() {
-        if instance == nil {
-            instance = SharePlugin()
-        }
+        guard instance == nil else { return }
+        let plugin = SharePlugin()
+        instance = plugin
+        ShareApiChannel.register(plugin)
     }
 
     private override init() {
         super.init()
-        let channel = NativeChannels.channel("dotnative.share")
-        channel.handle("shareText") {
-            [weak self] arguments, reply in
-            self?.share(arguments, reply)
-                ?? reply.failure("unavailable", "Share plugin is unavailable")
+    }
+
+    /// One open picker. The continuation is resumed at most once, by whichever of the picker's
+    /// delegate callback and task cancellation comes first.
+    private final class Pending {
+        var continuation: CheckedContinuation<Void, Never>?
+        func finish() {
+            guard let continuation = continuation else { return }
+            self.continuation = nil
+            continuation.resume()
         }
     }
 
-    private func share(_ arguments: PluginValue, _ reply: PluginReply) {
-        let fields = arguments.fields
-        guard let text = fields["text"]?.string, !text.isEmpty, text.utf8.count <= 256_000,
-            let presenter = NativeChannels.presenter
+    func shareText(text: String, subject: String?) async throws {
+        guard !text.isEmpty, text.utf8.count <= 256_000, let presenter = NativeChannels.presenter
         else {
-            reply.failure("invalid_argument", "Text and an active window are required")
-            return
+            throw ChannelFailure("invalid_argument", "Text and an active window are required")
         }
-        let view = presenter.view
-        let picker = NSSharingServicePicker(items: [text])
-        picker.delegate = self
-        self.picker = picker
-        pendingReply = reply
-        picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
-        reply.onCancel = {
-            [weak self] in
-            Task {
-                @MainActor in
+        let pending = Pending()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                pending.continuation = continuation
+                // The call was cancelled before this task started.
+                if Task.isCancelled {
+                    pending.finish()
+                    return
+                }
+                let view = presenter.view
+                let picker = NSSharingServicePicker(items: [text])
+                picker.delegate = self
+                self.picker = picker
+                self.pending = pending
+                picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
                 self?.picker = nil
-                self?.pendingReply = nil
+                self?.pending = nil
+                pending.finish()
             }
         }
     }
@@ -47,8 +60,8 @@ import AppKit
     func sharingServicePicker(
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
-        pendingReply?.success()
-        pendingReply = nil
+        pending?.finish()
+        pending = nil
         picker = nil
     }
 }

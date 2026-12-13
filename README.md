@@ -47,3 +47,13 @@ selects the property; the `#else` branch selects the method.
 
 Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
 builds only `net9.0`; it does not produce the .NET 10 assembly.
+
+## Typed contract
+
+The `dotnative.share` channel is declared once in `ShareContract.cs`. The managed
+client is produced by the DotNative contracts generator at build time and the
+native protocols (`Platform/*/Contracts.g.*`, `dotnative/contracts.lock`) with
+`dotnative plugin generate`. The wire format is unchanged from earlier releases.
+The generator ships with the next DotNative release; until then the NuGet
+`DotNative` fallback reference does not build this plugin from source, so build
+it against a DotNative checkout (`-p:DotNativeSourceRoot=<path>`).

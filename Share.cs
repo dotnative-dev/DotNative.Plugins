@@ -17,12 +17,13 @@ public static class ShareServices
 {
     public static IServiceCollection AddShare(this IServiceCollection services)
     {
+        services.AddShareApi();
         services.TryAddSingleton<IShare, ChannelShare>();
         return services;
     }
 }
 
-internal sealed class ChannelShare(IPlatformChannels channels) : IShare
+internal sealed class ChannelShare(IShareApi api) : IShare
 {
     public Task ShareTextAsync(
         string text,
@@ -33,12 +34,6 @@ internal sealed class ChannelShare(IPlatformChannels channels) : IShare
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         if (text.Length > 256_000)
             throw new ArgumentOutOfRangeException(nameof(text));
-        return channels
-            .Get("dotnative.share")
-            .InvokeAsync(
-                "shareText",
-                new Dictionary<string, object?> { ["text"] = text, ["subject"] = subject },
-                cancellationToken
-            );
+        return api.ShareTextAsync(text, subject, cancellationToken);
     }
 }

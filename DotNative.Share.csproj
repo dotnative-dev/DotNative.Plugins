@@ -15,6 +15,9 @@
       >../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Share.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference
       Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
       Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
@@ -26,13 +29,22 @@
     />
     <None Remove="Platform/**/*;buildTransitive/**/*" />
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
-    <None Remove="Generated/**/*;README.md;ORIGIN.md;LICENSE" />
+    <Compile Remove="tests/**" />
+    <None Remove="Generated/**/*;README.md;ORIGIN.md;LICENSE;dotnative/contracts.lock" />
     <None
-      Include="Generated/**/*;README.md;ORIGIN.md;LICENSE"
+      Include="Generated/**/*;README.md;ORIGIN.md;LICENSE;dotnative/contracts.lock"
       Pack="true"
       PackagePath="%(Identity)"
     />
   </ItemGroup>
+  <!--
+    Typed contract (ShareContract.cs): the generator emits the managed client; the native sources
+    Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'.
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

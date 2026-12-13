@@ -3,37 +3,43 @@ package com.dotnative.plugins
 import android.app.Activity
 import android.content.Intent
 
-class SharePlugin(private val activity: Activity) {
+/**
+ * Implements the generated [ShareApi] (Contracts.g.kt, generated from ShareContract.cs). The
+ * chooser is started from the main looper; the call completes once it has been presented.
+ */
+class SharePlugin(private val activity: Activity) : ShareApi {
 
     init {
+        ShareApiChannel.register(this)
+    }
 
-        val channel = NativeChannels.channel("dotnative.share")
-        channel.handle("shareText") { args, reply ->
-            val fields = args as? Map<*, *>
-            val text = fields?.get("text") as? String
-            if (text.isNullOrBlank() || text.length > 256_000) {
-
-                reply.failure("invalid_argument", "Text is required and must be at most 256 KB")
-                return@handle
-            }
-            try {
-
-                val subject =
-                    (fields["subject"] as? String)?.takeIf {
-                        it.isNotBlank()
-                    }
-                val intent =
-                    Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
-                        if (subject != null) putExtra(Intent.EXTRA_SUBJECT, subject)
-                    }
-                activity.startActivity(Intent.createChooser(intent, subject ?: "Share"))
-                reply.success()
-            } catch (error: Exception) {
-
-                reply.failure("share_unavailable", error.message ?: "No share target is available")
-            }
+    override fun shareText(text: String, subject: String?, result: NativeResult<Unit>) {
+        if (text.isBlank() || text.length > 256_000) {
+            result.failure(
+                NativeChannelException(
+                    "invalid_argument",
+                    "Text is required and must be at most 256 KB",
+                )
+            )
+            return
+        }
+        try {
+            val title = subject?.takeIf { it.isNotBlank() }
+            val intent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    if (title != null) putExtra(Intent.EXTRA_SUBJECT, title)
+                }
+            activity.startActivity(Intent.createChooser(intent, title ?: "Share"))
+            result.success(Unit)
+        } catch (error: Exception) {
+            result.failure(
+                NativeChannelException(
+                    "share_unavailable",
+                    error.message ?: "No share target is available",
+                )
+            )
         }
     }
 }
