@@ -34,7 +34,7 @@ The package includes native sources, a `dotnative/plugin.json` manifest and `bui
 
 The wire protocol is declared once in `FilePickerContract.cs` (`IFilePickerApi`, channel `dotnative.file-picker` v1) and the managed client and every native protocol are generated from it. The method names and argument/result shapes are the original protocol (`pick`, `cancelPick`, `openRead`, `read`, `closeStream`, `releaseFile`), so native and managed code of different releases stay compatible; a native without the generated `dotnative.file-picker#contract` meta channel is treated as a legacy implementation. Every method is asynchronous, and none takes a `CancellationToken`: `PickAsync` keeps waiting for its result after cancellation (a file chosen while `cancelPick` is in flight is released), and reads are never abandoned in flight.
 
-The platform implementations (`Platform/*/FilePickerPlugin.*`) implement the generated `FilePickerApi` and register it with `FilePickerApiChannel.register` / `RegisterFilePickerApi`. After changing the contract, regenerate `Platform/*/Contracts.g.*` and `dotnative/contracts.lock`:
+The platform implementations (`Platform/*/FilePickerPlugin.*`) implement the generated `FilePickerApi` and register it with `FilePickerApiChannel.register` / `RegisterFilePickerApi`. After changing the contract, regenerate `Platform/*/DotNative.FilePicker.Contracts.g.*` and `dotnative/contracts.lock`:
 
 ```sh
 dotnet run --project <DotNative checkout>/tools/DotNative.Cli -- plugin generate --project .

@@ -1,5 +1,5 @@
 #pragma once
-#include "Contracts.g.hpp"
+#include "DotNative.FilePicker.Contracts.g.hpp"
 #include <cstdint>
 #include <filesystem>
 #include <fstream>

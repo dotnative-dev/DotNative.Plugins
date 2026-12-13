@@ -1,6 +1,6 @@
 #include <gtk/gtk.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.FilePicker.Contracts.g.hpp"
 #include "NativeFilePickerFiles.hpp"
 #include <memory>
 #include <string>
@@ -26,7 +26,7 @@ void Finish(Pick* pick, int response) {
 }
 void Response(GtkNativeDialog*, int response, gpointer data) { Finish(static_cast<Pick*>(data),response); }
 void DestroyPick(gpointer data,GClosure*) { delete static_cast<Pick*>(data); }
-// Implements the generated FilePickerApi (Contracts.g.hpp, generated from FilePickerContract.cs).
+// Implements the generated FilePickerApi (DotNative.FilePicker.Contracts.g.hpp, generated from FilePickerContract.cs).
 // Everything runs on the GTK main thread; file I/O is short and stays inline.
 class Picker final : public DotNative::FilePicker::FilePickerApi {
   std::shared_ptr<State> state;

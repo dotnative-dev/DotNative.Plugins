@@ -1,6 +1,6 @@
 import AppKit
 
-/// Implements the generated `FilePickerApi` (see Contracts.g.swift, generated from
+/// Implements the generated `FilePickerApi` (see DotNative.FilePicker.Contracts.g.swift, generated from
 /// FilePickerContract.cs). Presentation and replies run on the main actor; file I/O runs on
 /// the serial `FileResources` queue.
 @MainActor final class FilePickerPlugin: NSObject, FilePickerApi {

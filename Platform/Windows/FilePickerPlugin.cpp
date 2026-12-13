@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <shobjidl.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.FilePicker.Contracts.g.hpp"
 #include "NativeFilePickerFiles.hpp"
 #include <memory>
 #include <string>
@@ -12,7 +12,7 @@ namespace {
 using DotNative::FilePicker::FilePickerSelection;
 using PickResult = dotnative::Completer<std::optional<FilePickerSelection>>;
 struct State { dotnative_file_picker::Files files; HWND parent=nullptr; bool picking=false; int64_t operation=0; };
-// Implements the generated FilePickerApi (Contracts.g.hpp, generated from FilePickerContract.cs).
+// Implements the generated FilePickerApi (DotNative.FilePicker.Contracts.g.hpp, generated from FilePickerContract.cs).
 // IFileDialog::Show is modal on the renderer thread, so a pick completes before it returns.
 class Picker final : public DotNative::FilePicker::FilePickerApi {
   std::shared_ptr<State> state;

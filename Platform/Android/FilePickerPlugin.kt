@@ -8,7 +8,7 @@ import java.io.InputStream
 import java.util.concurrent.Executors
 
 /**
- * Implements the generated [FilePickerApi] (Contracts.g.kt, generated from FilePickerContract.cs).
+ * Implements the generated [FilePickerApi] (DotNative.FilePicker.Contracts.g.kt, generated from FilePickerContract.cs).
  * Requests arrive on the main looper; file I/O runs on a single worker thread and completes the
  * [NativeResult] from there (the SDK marshals the reply back to the main looper).
  */

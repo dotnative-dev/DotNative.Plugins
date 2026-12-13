@@ -41,7 +41,7 @@
   </ItemGroup>
   <!--
     Typed contract (FilePickerContract.cs): the generator emits the managed client; the native
-    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    sources Platform/*/DotNative.FilePicker.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
     generate' and are checked at build time (DNCH100). Until the DotNative NuGet package that
     ships the generator is released, the typed contract builds only against a DotNative source
     checkout (DotNativeSourceRoot).
