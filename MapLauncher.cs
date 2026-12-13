@@ -99,8 +99,11 @@ internal sealed class MapLauncherService(IMapLauncherApi api, PresentationTarget
 
     internal static void Validate(double latitude, double longitude, string title)
     {
-        if (latitude is < -90 or > 90 || longitude is < -180 or > 180)
+        // NaN fails every comparison, so finiteness has to be checked explicitly.
+        if (!double.IsFinite(latitude) || latitude is < -90 or > 90)
             throw new ArgumentOutOfRangeException(nameof(latitude));
+        if (!double.IsFinite(longitude) || longitude is < -180 or > 180)
+            throw new ArgumentOutOfRangeException(nameof(longitude));
 
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
