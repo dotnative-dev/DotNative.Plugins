@@ -20,10 +20,18 @@
     <DotNativeNativeFramework Include="StoreKit" />
     <DotNativePluginEntry Include="FirebasePlugin" />
   </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Mac/*.swift" />
+    <DotNativeAppleFrameworkSearchPath Include="$(MSBuildThisFileDirectory)../.firebase-ios/macos" />
+    <DotNativeNativeFramework Include="Security" />
+    <DotNativeNativeFramework Include="SystemConfiguration" />
+    <DotNativeNativeFramework Include="StoreKit" />
+    <DotNativePluginEntry Include="FirebasePlugin" />
+  </ItemGroup>
   <Target
     Name="FetchDotNativeFirebaseAppleSdk"
     BeforeTargets="StageDotNativeLinkInputs"
-    Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64'"
+    Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or '$(RuntimeIdentifier)' == 'osx-arm64'"
   >
     <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../Platform/iOS/fetch.sh&quot; &quot;$(RuntimeIdentifier)&quot;" />
   </Target>

@@ -1,13 +1,13 @@
 #!/bin/bash
 set -euo pipefail
-RID="${1:?runtime identifier}"
+RID="${1:?runtime identifier}" # ios-arm64, iossimulator-arm64 or osx-arm64 (also used by the macOS build)
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE="$ROOT/.firebase-ios"
-if [ "$RID" = "iossimulator-arm64" ]; then
-  DEST="$CACHE/iphonesimulator"
-else
-  DEST="$CACHE/iphoneos"
-fi
+case "$RID" in
+  iossimulator-arm64) DEST="$CACHE/iphonesimulator" ;;
+  osx-*) DEST="$CACHE/macos" ;;
+  *) DEST="$CACHE/iphoneos" ;;
+esac
 if [ -d "$DEST/FirebaseCore.framework" ]; then
   exit 0
 fi
@@ -25,16 +25,30 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 while IFS= read -r xcf; do
   slice=""
-  if [ "$RID" = "iossimulator-arm64" ]; then
-    for candidate in ios-arm64-simulator ios-arm64_x86_64-simulator; do
-      if [ -d "$xcf/$candidate" ]; then
-        slice="$xcf/$candidate"
-        break
+  case "$RID" in
+    iossimulator-arm64)
+      for candidate in ios-arm64-simulator ios-arm64_x86_64-simulator; do
+        if [ -d "$xcf/$candidate" ]; then
+          slice="$xcf/$candidate"
+          break
+        fi
+      done
+      ;;
+    osx-*)
+      # The Firebase zip ships universal macOS slices; products without one are skipped.
+      for candidate in macos-arm64_x86_64 macos-arm64; do
+        if [ -d "$xcf/$candidate" ]; then
+          slice="$xcf/$candidate"
+          break
+        fi
+      done
+      ;;
+    *)
+      if [ -d "$xcf/ios-arm64" ]; then
+        slice="$xcf/ios-arm64"
       fi
-    done
-  elif [ -d "$xcf/ios-arm64" ]; then
-    slice="$xcf/ios-arm64"
-  fi
+      ;;
+  esac
   if [ -n "$slice" ]; then
     find "$slice" -maxdepth 3 -type d -name '*.framework' -exec cp -R {} "$DEST/" \;
   fi

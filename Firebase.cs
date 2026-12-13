@@ -185,8 +185,9 @@ internal sealed class FirebaseService(
     // "dotnative.firebase#messages", which natives built before the contract do not serve.
     private const string MessagesChannelName = "dotnative.firebase.messages";
 
-    private bool IsMobile =>
-        target.Platform is NativePlatform.IOS or NativePlatform.Android;
+    // Native Firebase SDKs exist on iOS, Android and macOS (Firebase Apple SDK). Windows and
+    // Linux have no official SDK for these products, so those targets answer locally.
+    private bool IsSupported => FirebasePlatforms.IsSupported(target.Platform);
 
     // ─────────────────────────────────────────────────────────
     // App
@@ -195,7 +196,7 @@ internal sealed class FirebaseService(
     public Task InitializeAsync(
         CancellationToken cancellationToken = default)
     {
-        if (!IsMobile)
+        if (!IsSupported)
             return Task.CompletedTask;
 
         var options = configuration?.Invoke()
@@ -212,7 +213,7 @@ internal sealed class FirebaseService(
     {
         ValidateOptions(options);
 
-        if (!IsMobile)
+        if (!IsSupported)
             return Task.CompletedTask;
 
         return bridge.InitializeAsync(
@@ -237,7 +238,7 @@ internal sealed class FirebaseService(
         ValidateName(name);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        if (!IsMobile)
+        if (!IsSupported)
             return Task.CompletedTask;
 
         return bridge.LogEventAsync(name, parameters, cancellationToken);
@@ -253,7 +254,7 @@ internal sealed class FirebaseService(
     {
         ValidateText(message);
 
-        return IsMobile
+        return IsSupported
             ? bridge.LogAsync(message, cancellationToken)
             : Task.CompletedTask;
     }
@@ -264,7 +265,7 @@ internal sealed class FirebaseService(
     {
         ValidateText(message);
 
-        return IsMobile
+        return IsSupported
             ? bridge.RecordErrorAsync(message, cancellationToken)
             : Task.CompletedTask;
     }
@@ -277,7 +278,7 @@ internal sealed class FirebaseService(
         ValidateName(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
 
-        return IsMobile
+        return IsSupported
             ? bridge.SetCustomKeyAsync(key, value, cancellationToken)
             : Task.CompletedTask;
     }
@@ -289,7 +290,7 @@ internal sealed class FirebaseService(
     public async Task<string> GetTokenAsync(
         CancellationToken cancellationToken = default)
     {
-        if (!IsMobile)
+        if (!IsSupported)
             return "";
 
         var token = await bridge.GetTokenAsync(cancellationToken)
@@ -304,7 +305,7 @@ internal sealed class FirebaseService(
     public async Task<string> RequestNotificationPermissionAsync(
         CancellationToken cancellationToken = default)
     {
-        if (!IsMobile)
+        if (!IsSupported)
             return "notSupported";
 
         var status = await bridge.RequestNotificationPermissionAsync(
@@ -322,7 +323,7 @@ internal sealed class FirebaseService(
         [EnumeratorCancellation]
         CancellationToken cancellationToken = default)
     {
-        if (!IsMobile)
+        if (!IsSupported)
             yield break;
 
         var channel = new EventChannel(
@@ -355,7 +356,7 @@ internal sealed class FirebaseService(
     public Task FetchRemoteConfigAsync(
         CancellationToken cancellationToken = default)
     {
-        return IsMobile
+        return IsSupported
             ? bridge.FetchRemoteConfigAsync(cancellationToken)
             : Task.CompletedTask;
     }
@@ -366,7 +367,7 @@ internal sealed class FirebaseService(
     {
         ValidateName(key);
 
-        if (!IsMobile)
+        if (!IsSupported)
             return "";
 
         return await bridge.GetRemoteStringAsync(key, cancellationToken)
@@ -406,6 +407,14 @@ internal sealed class FirebaseService(
     }
 }
 
+internal static class FirebasePlatforms
+{
+    internal static bool IsSupported(NativePlatform platform) =>
+        platform is NativePlatform.IOS
+            or NativePlatform.Android
+            or NativePlatform.MacOS;
+}
+
 // ─────────────────────────────────────────────────────────────
 // Application Lifecycle
 // ─────────────────────────────────────────────────────────────
@@ -421,8 +430,7 @@ internal sealed class FirebaseInitializer(
     public async Task InitializeAsync(
         CancellationToken stopping)
     {
-        if (target.Platform is not (
-            NativePlatform.IOS or NativePlatform.Android))
+        if (!FirebasePlatforms.IsSupported(target.Platform))
             return;
 
         await app.InitializeAsync(stopping);

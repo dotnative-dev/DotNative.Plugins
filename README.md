@@ -1,6 +1,6 @@
 # DotNative.Firebase
 
-Calls the Firebase Android and iOS SDKs from the native plugin. C# talks to the
+Calls the Firebase Android, iOS and macOS SDKs from the native plugin. C# talks to the
 channel `dotnative.firebase`.
 
 ```csharp
@@ -25,7 +25,31 @@ iOS publish downloads Firebase 12.12.0 and links the device or simulator
 slice. The first iOS publish needs the network and about 350 MB of cache under
 `.firebase-ios`, which is not part of the package.
 
-Windows, Linux and macOS skip the native SDK and return empty results.
+## Platform support
+
+| Platform | Analytics | Crashlytics | Messaging | Remote Config |
+| --- | --- | --- | --- | --- |
+| Android | Firebase Android SDK | Firebase Android SDK | Firebase Android SDK | Firebase Android SDK |
+| iOS | Firebase Apple SDK | Firebase Apple SDK | Firebase Apple SDK | Firebase Apple SDK |
+| macOS (`osx-arm64`) | Firebase Apple SDK | Firebase Apple SDK | Firebase Apple SDK | Firebase Apple SDK |
+| Windows, Linux | no-op | no-op | no-op | no-op (empty results) |
+
+macOS uses the same Firebase 12.12.0 release as iOS (Firebase supports macOS as a
+beta platform). Register a macOS app in the Firebase console and return its
+`ApplicationId` and `BundleId` from the target factory: the iOS app id does not
+feed macOS Analytics. Push needs an APNs-capable signed build (the
+`com.apple.developer.aps-environment` entitlement); without it `GetTokenAsync`
+fails with `unavailable` after the APNs registration error, as on iOS. The first
+macOS publish downloads the Firebase release into `.firebase-ios/macos` (the same
+zip as iOS).
+
+Windows and Linux skip the native SDK and return empty results. Firebase has no
+official desktop SDK for these products: the Firebase C++ SDK ships Analytics and
+Cloud Messaging only as non-functional stubs on desktop, does not list Crashlytics,
+and supports Remote Config only as a development-time beta (x86_64, Visual Studio
+2015/2017 and old GCC ABI notes). Calling the Remote Config REST endpoint
+directly would need a Firebase Installations token flow and an HTTP stack in the
+plugin, so none of it is shipped.
 
 ## Typed channel contract
 
@@ -63,9 +87,9 @@ On `net10.0` the C# 14 properties are `services.FirebaseApp`,
 `services.FirebaseMessaging`, and `services.FirebaseRemoteConfig`. On `net9.0`
 those names are methods.
 
-Configuration belongs at registration. The target factory allows iOS/Android
-options to be selected in the application's composition root, and is not invoked
-on desktop. A single `FirebaseAppOptions` can also be passed directly. The plugin
+Configuration belongs at registration. The target factory allows iOS, Android and
+macOS options to be selected in the application's composition root, and is not
+invoked on Windows or Linux. A single `FirebaseAppOptions` can also be passed directly. The plugin
 does not read environment variables. `InitializeAsync()` uses the registered
 configuration; the older explicit-options overload remains available.
 

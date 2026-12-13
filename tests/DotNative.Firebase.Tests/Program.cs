@@ -9,7 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 Run(Wire(typed: false), "wire (legacy native without handshake)");
 Run(Wire(typed: true), "wire (generated native with handshake)");
 Run(ErrorsAndValidation(), "errors and validation");
-Run(DesktopIsNoop(), "non-mobile targets never reach native");
+Run(DesktopIsNoop(), "Windows and Linux never reach native");
+Run(MacOsUsesNative(), "macOS reaches native");
 Run(ContractMismatch(), "contract mismatch");
 Console.WriteLine("All Firebase contract tests passed.");
 
@@ -131,7 +132,7 @@ static async Task Assert<T>(Func<Task> action) where T : Exception
 
 static async Task DesktopIsNoop()
 {
-    foreach (var platform in new[] { NativePlatform.MacOS, NativePlatform.Windows, NativePlatform.Linux })
+    foreach (var platform in new[] { NativePlatform.Windows, NativePlatform.Linux, NativePlatform.Unknown })
     {
         using var f = Create(typed: true, platform);
         await f.App.InitializeAsync(new FirebaseAppOptions("k", "a", "p", "s", "b"));
@@ -141,6 +142,19 @@ static async Task DesktopIsNoop()
         Check(await f.Remote.GetRemoteStringAsync("k") == "", "empty remote string");
         Check(f.Transport.Packets.Count == 0, "nothing sent");
     }
+}
+
+static async Task MacOsUsesNative()
+{
+    using var f = Create(typed: true, NativePlatform.MacOS);
+    await f.App.InitializeAsync(new FirebaseAppOptions("k", "a", "p", "s", "b", "com.example"));
+    Check(await f.Messaging.GetTokenAsync() == "token-123", "macOS token");
+    Check(await f.Remote.GetRemoteStringAsync("flag") == "on", "macOS remote config");
+    f.Transport.Expect("initialize", new()
+    {
+        ["apiKey"] = "k", ["applicationId"] = "a", ["projectId"] = "p",
+        ["messagingSenderId"] = "s", ["storageBucket"] = "b", ["bundleId"] = "com.example",
+    });
 }
 
 static async Task ContractMismatch()

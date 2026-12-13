@@ -2,4 +2,5 @@
 generator 1
 contract dotnative.firebase v1 ddb67e3144d5fe96
 file Platform/Android/Contracts.g.kt sha256:f85e85cbd27b8e1c0a0d67c8c0affd4346b29c3ad7c6f68d893d233cb32b31a0
+file Platform/Mac/Contracts.g.swift sha256:2f75e8357d1b501cadc7fe00d716a8bbc60c1788e2bfb0ee9349c3d9d4953c25
 file Platform/iOS/Contracts.g.swift sha256:2f75e8357d1b501cadc7fe00d716a8bbc60c1788e2bfb0ee9349c3d9d4953c25
