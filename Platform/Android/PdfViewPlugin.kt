@@ -19,51 +19,55 @@ import android.widget.TextView
 import java.io.File
 import java.util.concurrent.Executors
 
-class PdfViewPlugin(private val activity: Activity) {
+/** Implements the generated [PdfViewApi] (Contracts.g.kt, generated from PdfViewContract.cs). */
+class PdfViewPlugin(private val activity: Activity) : PdfViewApi {
     private var session: Session? = null
 
-    init {
-        NativeChannels.channel("dotnative.pdf-view").handle("cacheDirectory") { _, reply ->
-            reply.success(File(activity.cacheDir, "dotnative-pdf-v1").absolutePath)
+    override fun cacheDirectory(result: NativeResult<String>) {
+        result.success(File(activity.cacheDir, "dotnative-pdf-v1").absolutePath)
+    }
+
+    override fun present(
+        path: String,
+        title: String,
+        initialPage: Int,
+        closeLabel: String,
+        previousLabel: String,
+        nextLabel: String,
+        result: NativeResult<Unit>,
+    ) {
+        if (session != null) {
+            result.failure(NativeChannelException("busy", "A PDF viewer is already open"))
+            return
         }
-        NativeChannels.channel("dotnative.pdf-view").handle("present") { args, reply ->
-            val fields = args as? Map<*, *>
-            val path = fields?.get("path") as? String
-            val title = fields?.get("title") as? String
-            val page = (fields?.get("initialPage") as? Number)?.toInt() ?: 0
-            if (session != null) {
-                reply.failure("busy", "A PDF viewer is already open")
-                return@handle
-            }
-            if (path == null || title == null || page < 0) {
-                reply.failure("invalid_argument", "PDF path/title/page required")
-                return@handle
-            }
-            val file = File(path).canonicalFile
-            if (
-                !file.path.startsWith(activity.cacheDir.canonicalPath + File.separator) &&
-                    !file.path.startsWith(
-                        File(System.getProperty("java.io.tmpdir") ?: activity.cacheDir.path)
-                            .canonicalPath + File.separator
-                    )
-            ) {
-                reply.failure("invalid_argument", "PDF file must be in the private cache")
-                return@handle
-            }
-            val current =
-                Session(
-                    file,
-                    title,
-                    page,
-                    reply,
-                    fields?.get("closeLabel") as? String ?: "Close",
-                    fields?.get("previousLabel") as? String ?: "Previous page",
-                    fields?.get("nextLabel") as? String ?: "Next page",
+        if (initialPage < 0) {
+            result.failure(
+                NativeChannelException("invalid_argument", "PDF path/title/page required")
+            )
+            return
+        }
+        val file = File(path).canonicalFile
+        if (
+            !file.path.startsWith(activity.cacheDir.canonicalPath + File.separator) &&
+                !file.path.startsWith(
+                    File(System.getProperty("java.io.tmpdir") ?: activity.cacheDir.path)
+                        .canonicalPath + File.separator
                 )
-            session = current
-            reply.onCancel = { current.close(false) }
-            current.open()
+        ) {
+            result.failure(
+                NativeChannelException("invalid_argument", "PDF file must be in the private cache")
+            )
+            return
         }
+        val current =
+            Session(file, title, initialPage, result, closeLabel, previousLabel, nextLabel)
+        session = current
+        result.onCancel { current.close(false) }
+        current.open()
+    }
+
+    init {
+        PdfViewApiChannel.register(this)
         activity.application.registerActivityLifecycleCallbacks(
             object : android.app.Application.ActivityLifecycleCallbacks {
                 override fun onActivityDestroyed(a: Activity) {
@@ -94,7 +98,7 @@ class PdfViewPlugin(private val activity: Activity) {
         val file: File,
         val title: String,
         var index: Int,
-        val reply: PluginReply,
+        val result: NativeResult<Unit>,
         val closeLabel: String,
         val previousLabel: String,
         val nextLabel: String,
@@ -227,7 +231,7 @@ class PdfViewPlugin(private val activity: Activity) {
         fun fail(error: Exception) =
             activity.runOnUiThread {
                 if (!closed) {
-                    reply.failure("invalid_pdf", error.message ?: "The PDF could not be rendered")
+                    result.failure(InvalidPdfException(error.message ?: "The PDF could not be rendered"))
                     close(false)
                 }
             }
@@ -244,8 +248,8 @@ class PdfViewPlugin(private val activity: Activity) {
                 runCatching { descriptor?.close() }
                 activity.runOnUiThread {
                     if (session === this) session = null
-                    if (success) reply.success()
-                    else reply.failure("cancelled", "PDF viewer closed")
+                    if (success) result.success(Unit)
+                    else result.failure(NativeChannelException("cancelled", "PDF viewer closed"))
                 }
             }
             worker.shutdown()

@@ -39,10 +39,19 @@ public static class PdfViewServices
     }
 }
 
-public sealed class PdfViewer(IPlatformChannels channels, PresentationTarget target, PdfCache cache)
-    : IPdfViewer
+public sealed class PdfViewer : IPdfViewer
 {
+    private readonly PresentationTarget target;
+    private readonly PdfCache cache;
+    private readonly IPdfViewApi api;
     private readonly SemaphoreSlim presentation = new(1, 1);
+
+    public PdfViewer(IPlatformChannels channels, PresentationTarget target, PdfCache cache)
+    {
+        api = new PdfViewApiClient(channels);
+        this.target = target;
+        this.cache = cache;
+    }
 
     public async Task PresentAsync(
         Uri source,
@@ -60,10 +69,8 @@ public sealed class PdfViewer(IPlatformChannels channels, PresentationTarget tar
             throw new InvalidOperationException("A PDF viewer is already open.");
         try
         {
-            var nativeDirectory = await channels
-                .Get("dotnative.pdf-view")
-                .InvokeAsync("cacheDirectory", null, cancellationToken);
-            if (nativeDirectory is not string directory || !Path.IsPathFullyQualified(directory))
+            var directory = await api.CacheDirectoryAsync(cancellationToken);
+            if (!Path.IsPathFullyQualified(directory))
                 throw new InvalidDataException("Native PDF cache directory is unavailable.");
             var path = await cache.GetAsync(
                 source,
@@ -75,21 +82,15 @@ public sealed class PdfViewer(IPlatformChannels channels, PresentationTarget tar
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await channels
-                    .Get("dotnative.pdf-view")
-                    .InvokeAsync(
-                        "present",
-                        new Dictionary<string, object?>
-                        {
-                            ["path"] = path,
-                            ["title"] = options.Title,
-                            ["initialPage"] = options.InitialPage,
-                            ["closeLabel"] = options.Labels?.Close ?? "Close",
-                            ["previousLabel"] = options.Labels?.PreviousPage ?? "Previous page",
-                            ["nextLabel"] = options.Labels?.NextPage ?? "Next page",
-                        },
-                        cancellationToken
-                    );
+                await api.PresentAsync(
+                    path,
+                    options.Title,
+                    options.InitialPage,
+                    options.Labels?.Close ?? "Close",
+                    options.Labels?.PreviousPage ?? "Previous page",
+                    options.Labels?.NextPage ?? "Next page",
+                    cancellationToken
+                );
             }
             catch (PluginException error) when (error.Code == "invalid_pdf")
             {

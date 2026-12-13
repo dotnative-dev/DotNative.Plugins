@@ -4,7 +4,11 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../.." && pwd)
 OUT=$(mktemp -d)
 mkdir -p "$OUT/PdfSmoke.app"
 cp "$ROOT/tests/native/ios/Info.plist" "$OUT/PdfSmoke.app/Info.plist"
-xcrun swiftc -target arm64-apple-ios15.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" "$ROOT/tests/native/ios/Harness.swift" "$ROOT/Platform/iOS/PdfViewPlugin.swift" -o "$OUT/PdfSmoke.app/PdfSmoke"
+# DOTNATIVE_ROOT: a DotNative checkout; the harness links its real Swift plugin SDK.
+DOTNATIVE_ROOT=${DOTNATIVE_ROOT:-$ROOT/../dotNative}
+SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+xcrun --sdk iphonesimulator clang -c -target arm64-apple-ios16.0-simulator -isysroot "$SDK" "$ROOT/tests/native/ios/TransportStub.c" -o "$OUT/TransportStub.o"
+xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-ios16.0-simulator -sdk "$SDK" "$ROOT/tests/native/ios/Harness.swift" "$ROOT/Platform/iOS/Contracts.g.swift" "$ROOT/Platform/iOS/PdfViewPlugin.swift" "$DOTNATIVE_ROOT"/native/plugins/apple/*.swift "$OUT/TransportStub.o" -o "$OUT/PdfSmoke.app/PdfSmoke"
 codesign --force --sign - "$OUT/PdfSmoke.app"
 xcrun simctl install booted "$OUT/PdfSmoke.app"
 xcrun simctl terminate booted com.dotnative.pdfsmoke >/dev/null 2>&1 || true

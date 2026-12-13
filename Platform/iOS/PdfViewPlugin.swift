@@ -1,60 +1,69 @@
 import PDFKit
 import UIKit
 
-@MainActor final class PdfViewPlugin {
+/// Implements the generated `PdfViewApi` (Contracts.g.swift, generated from PdfViewContract.cs).
+@MainActor final class PdfViewPlugin: PdfViewApi {
     private static var instance: PdfViewPlugin?
     private var viewer: PdfController?
-    static func register() { if instance == nil { instance = PdfViewPlugin() } }
-    private init() {
-        NativeChannels.channel("dotnative.pdf-view").handle("cacheDirectory") { _, reply in
-            reply.success(
-                .string(
-                    URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(
-                        "dotnative-pdf-v1"
-                    ).path))
+    static func register() {
+        guard instance == nil else { return }
+        let plugin = PdfViewPlugin()
+        instance = plugin
+        PdfViewApiChannel.register(plugin)
+    }
+    private init() {}
+
+    func cacheDirectory() async throws -> String {
+        URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dotnative-pdf-v1").path
+    }
+
+    func present(
+        path: String, title: String, initialPage: Int32, closeLabel: String,
+        previousLabel: String, nextLabel: String
+    ) async throws {
+        guard viewer == nil else {
+            throw ChannelFailure("busy", "A PDF viewer is already open")
         }
-        NativeChannels.channel("dotnative.pdf-view").handle("present") { [weak self] args, reply in
-            guard let self else {
-                reply.failure("unavailable", "PDF plugin unavailable")
-                return
+        guard let presenter = NativeChannels.presenter else {
+            throw ChannelFailure("invalid_argument", "PDF source and presenter required")
+        }
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        guard
+            url.path.hasPrefix(
+                URL(fileURLWithPath: NSTemporaryDirectory()).standardizedFileURL.path + "/")
+        else {
+            throw ChannelFailure("invalid_argument", "PDF file must be in the private cache")
+        }
+        let index = Int(initialPage)
+        guard let document = PDFDocument(url: url), !document.isLocked, index >= 0,
+            index < document.pageCount
+        else {
+            throw InvalidPdfError("Invalid, password-protected PDF or page outside document")
+        }
+        // The call completes when the viewer closes. Closing resumes it exactly once: by the
+        // close button, the swipe-down dismissal, backgrounding or task cancellation.
+        var controller: PdfController?
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                let created = PdfController(
+                    document: document, page: index, title: title, closeLabel: closeLabel
+                ) { [weak self] in
+                    self?.viewer = nil
+                    continuation.resume()
+                }
+                controller = created
+                viewer = created
+                // Cancelled (or the session was reset) before this task started.
+                if Task.isCancelled {
+                    viewer = nil
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                presenter.present(created, animated: true)
             }
-            guard self.viewer == nil else {
-                reply.failure("busy", "A PDF viewer is already open")
-                return
-            }
-            guard let path = args.fields["path"]?.string, let title = args.fields["title"]?.string,
-                let presenter = NativeChannels.presenter
-            else {
-                reply.failure("invalid_argument", "PDF source and presenter required")
-                return
-            }
-            let url = URL(fileURLWithPath: path).standardizedFileURL
-            guard
-                url.path.hasPrefix(
-                    URL(fileURLWithPath: NSTemporaryDirectory()).standardizedFileURL.path + "/")
-            else {
-                reply.failure("invalid_argument", "PDF file must be in the private cache")
-                return
-            }
-            let index = Int(args.fields["initialPage"]?.integer ?? 0)
-            guard let document = PDFDocument(url: url), !document.isLocked, index >= 0,
-                index < document.pageCount
-            else {
-                reply.failure(
-                    "invalid_pdf", "Invalid, password-protected PDF or page outside document")
-                return
-            }
-            let controller = PdfController(
-                document: document, page: index, title: title,
-                closeLabel: args.fields["closeLabel"]?.string ?? "Close"
-            ) {
-                [weak self] in
-                self?.viewer = nil
-                reply.success()
-            }
-            self.viewer = controller
-            reply.onCancel = { [weak controller] in controller?.finish() }
-            presenter.present(controller, animated: true)
+        } onCancel: {
+            Task { @MainActor in controller?.finish() }
         }
     }
 }

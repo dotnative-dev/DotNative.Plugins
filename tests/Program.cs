@@ -69,50 +69,95 @@ try
     await cache.GetAsync(new("https://documents.example.com/2.pdf"), options, null, default);
     await cache.GetAsync(new("https://documents.example.com/3.pdf"), options, null, default);
     Check(Directory.GetFiles(root, "*.pdf").Length <= 2, "cache bound ignored");
-    var transport = new Transport { Directory = Path.Combine(root, "native-cache") };
-    using var channels = new PlatformChannels(new Dispatcher(), transport);
-    transport.Channels = channels;
-    var viewer = new PdfViewer(channels, new(NativePlatform.Android), cache);
-    using var presentCancel = new CancellationTokenSource();
-    var present = viewer.PresentAsync(source, options, cancellationToken: presentCancel.Token);
-    await Wait(() => transport.Requests == 1);
-    Check(
-        Path.GetDirectoryName(transport.PresentedPath) == transport.Directory,
-        "native cache directory ignored"
-    );
-    await Throws<InvalidOperationException>(() => viewer.PresentAsync(source, options));
-    presentCancel.Cancel();
-    await Throws<OperationCanceledException>(() => present);
-    Check(transport.Cancels == 1, "native cancellation missing");
-    transport.Fail = true;
-    await Throws<PluginException>(() => viewer.PresentAsync(source, options));
-    Check(!File.Exists(transport.PresentedPath), "native corrupt PDF retained in cache");
-    await Throws<PlatformNotSupportedException>(() =>
-        new PdfViewer(channels, new(NativePlatform.Linux), cache).PresentAsync(source, options)
-    );
+    // The same native scenario against a legacy native (no contract handshake: the meta channel
+    // answers missing_plugin) and a generated native that answers the handshake.
+    foreach (var typed in new[] { false, true })
+        await NativeScenario(typed, source, options, cache, root);
     Console.WriteLine(
-        "PASS PDF: validation, download, concurrent cache, expiry, corrupt cache, bounded chunked stream, redirect validation/limit, cancellation, eviction, exclusive native presentation, native failure invalidation, unsupported platform."
+        "PASS PDF: typed wire compatibility (legacy and handshaking native), validation, download, concurrent cache, expiry, corrupt cache, bounded chunked stream, redirect validation/limit, cancellation, eviction, exclusive native presentation, native failure invalidation, unsupported platform."
     );
 }
 finally
 {
     Directory.Delete(root, true);
 }
+static async Task NativeScenario(
+    bool typed,
+    Uri source,
+    PdfViewOptions options,
+    PdfCache cache,
+    string root
+)
+{
+    var transport = new Transport
+    {
+        Typed = typed,
+        Directory = Path.Combine(root, "native-cache" + (typed ? "-typed" : "-legacy")),
+    };
+    using var channels = new PlatformChannels(new Dispatcher(), transport);
+    transport.Channels = channels;
+    var viewer = new PdfViewer(channels, new(NativePlatform.Android), cache);
+    using var presentCancel = new CancellationTokenSource();
+    var labelled = options with
+    {
+        InitialPage = 3,
+        Labels = new("Zatvori", "Prethodna", "Sljedeca"),
+    };
+    var present = viewer.PresentAsync(source, labelled, cancellationToken: presentCancel.Token);
+    await Wait(() => transport.Requests == 1);
+    Check(
+        Path.GetDirectoryName(transport.PresentedPath) == transport.Directory,
+        "native cache directory ignored"
+    );
+    // Wire compatibility: the arguments are exactly the untyped protocol's map.
+    var sent = transport.PresentArguments!;
+    Check(
+        sent.Count == 6
+            && (string)sent["path"]! == transport.PresentedPath
+            && (string)sent["title"]! == "Policy"
+            && (long)sent["initialPage"]! == 3
+            && (string)sent["closeLabel"]! == "Zatvori"
+            && (string)sent["previousLabel"]! == "Prethodna"
+            && (string)sent["nextLabel"]! == "Sljedeca",
+        "present arguments differ from the untyped protocol"
+    );
+    Check(transport.Methods.Contains("cacheDirectory"), "cacheDirectory not sent");
+    Check(!typed || transport.Handshakes == 1, "handshake count");
+    await Throws<InvalidOperationException>(() => viewer.PresentAsync(source, options));
+    presentCancel.Cancel();
+    await Throws<OperationCanceledException>(() => present);
+    Check(transport.Cancels == 1, "native cancellation missing");
+    transport.Fail = true;
+    var failure = await Throws<PluginException>(() => viewer.PresentAsync(source, options));
+    Check(failure.Code == "invalid_pdf", "invalid_pdf code lost");
+    Check(
+        !typed || failure is NativeChannelException,
+        "typed native error is not a NativeChannelException"
+    );
+    Check(!File.Exists(transport.PresentedPath), "native corrupt PDF retained in cache");
+    transport.Fail = false;
+    transport.BusyNext = true;
+    var busy = await Throws<PluginException>(() => viewer.PresentAsync(source, options));
+    Check(busy.Code == "busy", "busy code lost");
+    await Throws<PlatformNotSupportedException>(() =>
+        new PdfViewer(channels, new(NativePlatform.Linux), cache).PresentAsync(source, options)
+    );
+}
 static void Check(bool ok, string message)
 {
     if (!ok)
         throw new Exception(message);
 }
-static async Task Throws<T>(Func<Task> run)
+static async Task<T> Throws<T>(Func<Task> run)
     where T : Exception
 {
     try
     {
         await run();
     }
-    catch (T)
+    catch (T error)
     {
-        return;
+        return error;
     }
     throw new Exception("Expected " + typeof(T).Name);
 }
@@ -175,12 +220,18 @@ sealed class Dispatcher : IUiDispatcher
 
 sealed class Transport : IPluginTransport
 {
+    private static readonly uint MetaId = NamedChannels.GetId("dotnative.pdf-view#contract", 1).Value;
     public PlatformChannels Channels = null!;
+    public bool Typed;
+    public bool BusyNext;
     public int Requests;
     public int Cancels;
+    public int Handshakes;
     public bool Fail;
     public string Directory = "";
     public string PresentedPath = "";
+    public Dictionary<string, object?>? PresentArguments;
+    public List<string> Methods = [];
 
     public void SendPlugin(ReadOnlySpan<byte> bytes)
     {
@@ -190,29 +241,78 @@ sealed class Transport : IPluginTransport
             return;
         }
         var call = (Dictionary<string, object?>)PluginCodec.Decode(bytes[16..])!;
-        if ((string)call["method"]! == "cacheDirectory")
+        var method = (string)call["method"]!;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]) == MetaId)
         {
-            var directoryPayload = PluginCodec.Encode(Directory);
-            var packet = new byte[12 + directoryPayload.Length];
-            bytes[..8].CopyTo(packet);
-            directoryPayload.CopyTo(packet, 12);
-            Channels.AcceptReply(packet);
+            if (!Typed)
+                Send(
+                    bytes,
+                    1,
+                    new Dictionary<string, object?>
+                    {
+                        ["code"] = "missing_plugin",
+                        ["message"] = "No native plugin is registered for this channel.",
+                    }
+                );
+            else
+            {
+                Handshakes++;
+                Send(
+                    bytes,
+                    0,
+                    new Dictionary<string, object?>
+                    {
+                        ["version"] = 1L,
+                        ["hash"] = PdfViewApiRegistration.Contract.Hash,
+                        ["generator"] = 1L,
+                    }
+                );
+            }
             return;
         }
-        PresentedPath = (string)((Dictionary<string, object?>)call["arguments"]!)["path"]!;
+        Methods.Add(method);
+        if (method == "cacheDirectory")
+        {
+            Send(bytes, 0, Directory);
+            return;
+        }
+        var arguments = (Dictionary<string, object?>)call["arguments"]!;
+        PresentedPath = (string)arguments["path"]!;
+        PresentArguments = arguments;
+        if (BusyNext)
+        {
+            BusyNext = false;
+            Send(
+                bytes,
+                1,
+                new Dictionary<string, object?>
+                {
+                    ["code"] = "busy",
+                    ["message"] = "A PDF viewer is already open",
+                }
+            );
+            return;
+        }
         Requests++;
         if (!Fail)
             return;
-        var payload = PluginCodec.Encode(
+        Send(
+            bytes,
+            1,
             new Dictionary<string, object?>
             {
                 ["code"] = "invalid_pdf",
                 ["message"] = "Corrupt PDF",
             }
         );
+    }
+
+    private void Send(ReadOnlySpan<byte> request, uint status, object? value)
+    {
+        var payload = PluginCodec.Encode(value);
         var reply = new byte[12 + payload.Length];
-        bytes[..8].CopyTo(reply);
-        BinaryPrimitives.WriteUInt32LittleEndian(reply.AsSpan(8), 1);
+        request[..8].CopyTo(reply);
+        BinaryPrimitives.WriteUInt32LittleEndian(reply.AsSpan(8), status);
         payload.CopyTo(reply, 12);
         Channels.AcceptReply(reply);
     }

@@ -29,6 +29,10 @@ Use the published release source tag in a DotNative dependency manifest. For sou
 
 Android needs INTERNET permission for download and the DotNative host's platform-channel runtime. No location/storage permission, FileProvider or bundled PDFium `.so` is used. Supported source targets are android-arm64/android-x64/linux-bionic-arm64 and ios-arm64/iossimulator-arm64. iOS uses private temporary storage and HTTPS; no ATS exception is needed. Build with the supported DotNative host toolchain and deployment targets.
 
+## Typed channel contract
+
+The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cacheDirectory`, `present`, and the `invalid_pdf` error). `Platform/*/Contracts.g.*` and `dotnative/contracts.lock` are generated from it with `dotnative plugin generate` (run `--check` in CI) and the Swift/Kotlin plugins implement the generated `PdfViewApi`. The wire protocol is unchanged: method names, argument maps and error codes are the original ones, so older managed or native halves still interoperate. The generator is wired from a local DotNative checkout (`DotNativeSourceRoot`); the NuGet fallback `PackageReference DotNative` (0.1.0-preview.10) predates it and gains it with the next DotNative release.
+
 ## Validation
 
 ```sh
@@ -36,4 +40,4 @@ dotnet run --project tests -f net10.0 --artifacts-path /tmp/pdf-tests
 DOTNET_ROLL_FORWARD=Major dotnet run --project tests -f net9.0 --artifacts-path /tmp/pdf-tests
 ```
 
-Managed tests cover URL/options, redirects, byte limits, corrupt cache, expiry/eviction, concurrent download, cancellation, exclusive presentation, native error invalidation and unavailable platforms. Native validation results and repeatable harness instructions are in `tests/native/README.md`. Emulator/simulator checks do not establish physical-device or whole-application readiness.
+Managed tests cover the typed wire (against a legacy native without handshake and a handshaking native), URL/options, redirects, byte limits, corrupt cache, expiry/eviction, concurrent download, cancellation, exclusive presentation, native error invalidation and unavailable platforms. Native validation results and repeatable harness instructions are in `tests/native/README.md`. Emulator/simulator checks do not establish physical-device or whole-application readiness.
