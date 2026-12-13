@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <DotNativePluginKind>Managed</DotNativePluginKind>
     <IsAotCompatible>true</IsAotCompatible>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.0-preview.2</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>Named local boxes with optional AES-256, shaped like Hive.</Description>
