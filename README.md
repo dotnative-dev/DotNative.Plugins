@@ -27,6 +27,19 @@ slice. The first iOS publish needs the network and about 350 MB of cache under
 
 Windows, Linux and macOS skip the native SDK and return empty results.
 
+## Typed channel contract
+
+The `dotnative.firebase` wire protocol is declared once in `FirebaseContract.cs`
+(`IFirebaseBridge`). `dotnative plugin generate --project .` produces the Swift
+and Kotlin protocols and `dotnative/contracts.lock` from it; the C# client comes
+from the DotNative build analyzer. Method names and argument shapes are the same
+as before the contract existed, so older natives and older managed code keep
+working together. The notification stream `dotnative.firebase.messages` stays an
+untyped event channel on purpose (a typed stream would use another channel name).
+Building this repository needs a DotNative checkout that contains the generator
+(`-p:DotNativeSourceRoot=...`); the `DotNative` package reference gains it with
+the next DotNative release.
+
 ## Products
 
 Registration creates one Firebase app and exposes each SDK product separately.

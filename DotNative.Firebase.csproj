@@ -15,6 +15,11 @@
       >../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+    <InternalsVisibleTo Include="DotNative.Firebase.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference
       Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
       Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
@@ -28,7 +33,19 @@
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
     <None Remove="README.md;ORIGIN.md;LICENSE" />
     <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
   </ItemGroup>
+  <!--
+    Typed contract (FirebaseContract.cs): the generator emits the managed client; the native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). Until the next DotNative release ships the
+    generator in the NuGet package, building against the PackageReference needs the local
+    DotNativeSourceRoot checkout (the import below is conditional on it).
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

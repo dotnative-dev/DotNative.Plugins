@@ -109,11 +109,13 @@ public static class FirebaseServices
     {
         ArgumentNullException.ThrowIfNull(configure);
 
+        services.AddFirebaseBridge();
         services.TryAddSingleton(sp =>
         {
             var target = sp.GetRequiredService<PresentationTarget>();
 
             return new FirebaseService(
+                sp.GetRequiredService<IFirebaseBridge>(),
                 sp.GetRequiredService<IPlatformChannels>(),
                 target,
                 () => configure(target));
@@ -136,6 +138,7 @@ public static class FirebaseServices
     public static IServiceCollection AddFirebase(
         this IServiceCollection services)
     {
+        services.AddFirebaseBridge();
         services.TryAddSingleton<FirebaseService>();
         RegisterProducts(services);
 
@@ -167,6 +170,7 @@ public static class FirebaseServices
 // ─────────────────────────────────────────────────────────────
 
 internal sealed class FirebaseService(
+    IFirebaseBridge bridge,
     IPlatformChannels channels,
     PresentationTarget target,
     Func<FirebaseAppOptions>? configuration = null
@@ -177,20 +181,12 @@ internal sealed class FirebaseService(
     IFirebaseMessaging,
     IFirebaseRemoteConfig
 {
-    private const string ChannelName = "dotnative.firebase";
+    // The notification stream stays an untyped EventChannel: a typed stream would live on
+    // "dotnative.firebase#messages", which natives built before the contract do not serve.
     private const string MessagesChannelName = "dotnative.firebase.messages";
 
     private bool IsMobile =>
         target.Platform is NativePlatform.IOS or NativePlatform.Android;
-
-    private Task<object?> InvokeAsync(
-        string method,
-        Dictionary<string, object?>? arguments = null,
-        CancellationToken cancellationToken = default)
-    {
-        return channels.Get(ChannelName)
-            .InvokeAsync(method, arguments, cancellationToken);
-    }
 
     // ─────────────────────────────────────────────────────────
     // App
@@ -219,17 +215,13 @@ internal sealed class FirebaseService(
         if (!IsMobile)
             return Task.CompletedTask;
 
-        return InvokeAsync(
-            "initialize",
-            new()
-            {
-                ["apiKey"] = options.ApiKey,
-                ["applicationId"] = options.ApplicationId,
-                ["projectId"] = options.ProjectId,
-                ["messagingSenderId"] = options.MessagingSenderId,
-                ["storageBucket"] = options.StorageBucket,
-                ["bundleId"] = options.BundleId
-            },
+        return bridge.InitializeAsync(
+            options.ApiKey,
+            options.ApplicationId,
+            options.ProjectId,
+            options.MessagingSenderId,
+            options.StorageBucket,
+            options.BundleId,
             cancellationToken);
     }
 
@@ -248,16 +240,7 @@ internal sealed class FirebaseService(
         if (!IsMobile)
             return Task.CompletedTask;
 
-        return InvokeAsync(
-            "logEvent",
-            new()
-            {
-                ["name"] = name,
-                ["parameters"] = parameters.ToDictionary(
-                    pair => pair.Key,
-                    pair => (object?)pair.Value)
-            },
-            cancellationToken);
+        return bridge.LogEventAsync(name, parameters, cancellationToken);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -271,10 +254,7 @@ internal sealed class FirebaseService(
         ValidateText(message);
 
         return IsMobile
-            ? InvokeAsync(
-                "log",
-                new() { ["message"] = message },
-                cancellationToken)
+            ? bridge.LogAsync(message, cancellationToken)
             : Task.CompletedTask;
     }
 
@@ -285,10 +265,7 @@ internal sealed class FirebaseService(
         ValidateText(message);
 
         return IsMobile
-            ? InvokeAsync(
-                "recordError",
-                new() { ["message"] = message },
-                cancellationToken)
+            ? bridge.RecordErrorAsync(message, cancellationToken)
             : Task.CompletedTask;
     }
 
@@ -301,14 +278,7 @@ internal sealed class FirebaseService(
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
 
         return IsMobile
-            ? InvokeAsync(
-                "setCustomKey",
-                new()
-                {
-                    ["key"] = key,
-                    ["value"] = value
-                },
-                cancellationToken)
+            ? bridge.SetCustomKeyAsync(key, value, cancellationToken)
             : Task.CompletedTask;
     }
 
@@ -322,13 +292,10 @@ internal sealed class FirebaseService(
         if (!IsMobile)
             return "";
 
-        var value = await InvokeAsync(
-            "getToken",
-            cancellationToken: cancellationToken
-        ).ConfigureAwait(false);
+        var token = await bridge.GetTokenAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        return value is string token &&
-               token.Length is > 0 and <= 4096
+        return token.Length is > 0 and <= 4096
             ? token
             : throw new InvalidDataException(
                 "Invalid Firebase token.");
@@ -340,13 +307,11 @@ internal sealed class FirebaseService(
         if (!IsMobile)
             return "notSupported";
 
-        var value = await InvokeAsync(
-            "requestNotificationPermission",
-            cancellationToken: cancellationToken
+        var status = await bridge.RequestNotificationPermissionAsync(
+            cancellationToken
         ).ConfigureAwait(false);
 
-        return value is string status &&
-               status.Length is > 0 and <= 32
+        return status.Length is > 0 and <= 32
             ? status
             : throw new InvalidDataException(
                 "Invalid notification permission.");
@@ -391,9 +356,7 @@ internal sealed class FirebaseService(
         CancellationToken cancellationToken = default)
     {
         return IsMobile
-            ? InvokeAsync(
-                "fetchRemoteConfig",
-                cancellationToken: cancellationToken)
+            ? bridge.FetchRemoteConfigAsync(cancellationToken)
             : Task.CompletedTask;
     }
 
@@ -406,13 +369,8 @@ internal sealed class FirebaseService(
         if (!IsMobile)
             return "";
 
-        var value = await InvokeAsync(
-            "getRemoteString",
-            new() { ["key"] = key },
-            cancellationToken
-        ).ConfigureAwait(false);
-
-        return value as string ?? "";
+        return await bridge.GetRemoteStringAsync(key, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // ─────────────────────────────────────────────────────────

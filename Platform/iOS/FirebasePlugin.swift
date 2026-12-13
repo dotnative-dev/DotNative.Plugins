@@ -8,134 +8,120 @@ import ObjectiveC
 import UIKit
 import UserNotifications
 
-@MainActor final class FirebasePlugin {
+/// Implements the generated `FirebaseBridge` (see Contracts.g.swift, generated from
+/// FirebaseContract.cs). The notification stream stays an untyped event channel: its wire name
+/// `dotnative.firebase.messages` differs from a typed stream's `dotnative.firebase#messages`.
+@MainActor final class FirebasePlugin: FirebaseBridge {
     private static var instance: FirebasePlugin?
     static func register() {
-        if instance == nil { instance = FirebasePlugin() }
-    }
-
-    private init() {
-        let channel = NativeChannels.channel("dotnative.firebase")
-        channel.handle("initialize") { arguments, reply in
-            let fields = arguments.fields
-            guard let apiKey = fields["apiKey"]?.string, !apiKey.isEmpty,
-                let applicationId = fields["applicationId"]?.string, !applicationId.isEmpty,
-                let projectId = fields["projectId"]?.string, !projectId.isEmpty,
-                let senderId = fields["messagingSenderId"]?.string, !senderId.isEmpty,
-                let bucket = fields["storageBucket"]?.string, !bucket.isEmpty
-            else {
-                reply.failure("invalid_argument", "Firebase options are incomplete")
-                return
-            }
-            if FirebaseApp.app() == nil {
-                let options = FirebaseOptions(googleAppID: applicationId, gcmSenderID: senderId)
-                options.apiKey = apiKey
-                options.projectID = projectId
-                options.storageBucket = bucket
-                if let bundleId = fields["bundleId"]?.string, !bundleId.isEmpty {
-                    options.bundleID = bundleId
-                }
-                FirebaseApp.configure(options: options)
-            }
-            reply.success()
-        }
-        channel.handle("logEvent") { arguments, reply in
-            let fields = arguments.fields
-            guard let name = fields["name"]?.string, !name.isEmpty else {
-                reply.failure("invalid_argument", "An event name is required")
-                return
-            }
-            var parameters: [String: Any] = [:]
-            for (key, value) in fields["parameters"]?.fields ?? [:] {
-                if let text = value.string { parameters[key] = text }
-            }
-            Analytics.logEvent(name, parameters: parameters)
-            reply.success()
-        }
-        channel.handle("log") { arguments, reply in
-            guard let message = arguments.fields["message"]?.string, !message.isEmpty else {
-                reply.failure("invalid_argument", "A message is required")
-                return
-            }
-            Crashlytics.crashlytics().log(message)
-            reply.success()
-        }
-        channel.handle("recordError") { arguments, reply in
-            guard let message = arguments.fields["message"]?.string, !message.isEmpty else {
-                reply.failure("invalid_argument", "An error message is required")
-                return
-            }
-            Crashlytics.crashlytics().record(
-                error: NSError(
-                    domain: "DotNative.Firebase", code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: message]))
-            reply.success()
-        }
-        channel.handle("setCustomKey") { arguments, reply in
-            let fields = arguments.fields
-            guard let key = fields["key"]?.string, !key.isEmpty,
-                let value = fields["value"]?.string
-            else {
-                reply.failure("invalid_argument", "A key and a value are required")
-                return
-            }
-            Crashlytics.crashlytics().setCustomValue(value, forKey: key)
-            reply.success()
-        }
-        channel.handle("getToken") { _, reply in
-            ApnsRegistration.prepare { message in
-                if let message {
-                    reply.failure("unavailable", message)
-                    return
-                }
-                Messaging.messaging().token { token, error in
-                    Task { @MainActor in
-                        if let token, !token.isEmpty {
-                            reply.success(.string(token))
-                        } else {
-                            reply.failure(
-                                "unavailable",
-                                error?.localizedDescription ?? "Token request failed")
-                        }
-                    }
-                }
-            }
-        }
-        channel.handle("requestNotificationPermission") { _, reply in
-            UNUserNotificationCenter.current().requestAuthorization(options: [
-                .alert, .badge, .sound,
-            ]) {
-                granted, _ in
-                Task { @MainActor in
-                    if granted { ApnsRegistration.register() }
-                    reply.success(.string(granted ? "authorized" : "denied"))
-                }
-            }
-        }
-        channel.handle("fetchRemoteConfig") { _, reply in
-            RemoteConfig.remoteConfig().fetchAndActivate { _, error in
-                Task { @MainActor in
-                    if let error {
-                        reply.failure("firebase", error.localizedDescription)
-                    } else {
-                        reply.success()
-                    }
-                }
-            }
-        }
-        channel.handle("getRemoteString") { arguments, reply in
-            guard let key = arguments.fields["key"]?.string, !key.isEmpty else {
-                reply.failure("invalid_argument", "A Remote Config key is required")
-                return
-            }
-            reply.success(.string(RemoteConfig.remoteConfig().configValue(forKey: key).stringValue))
-        }
+        guard instance == nil else { return }
+        let plugin = FirebasePlugin()
+        instance = plugin
+        FirebaseBridgeChannel.register(plugin)
         _ = NativeEventChannel(
             "dotnative.firebase.messages",
             onListen: { _, sink in FirebaseMessages.sink = sink },
             onCancel: { _ in FirebaseMessages.sink = nil }
         )
         UNUserNotificationCenter.current().delegate = FirebaseNotificationCenter.shared
+    }
+
+    func initialize(
+        apiKey: String, applicationId: String, projectId: String, messagingSenderId: String,
+        storageBucket: String, bundleId: String
+    ) async throws {
+        guard !apiKey.isEmpty, !applicationId.isEmpty, !projectId.isEmpty,
+            !messagingSenderId.isEmpty, !storageBucket.isEmpty
+        else {
+            throw ChannelFailure("invalid_argument", "Firebase options are incomplete")
+        }
+        if FirebaseApp.app() == nil {
+            let options = FirebaseOptions(googleAppID: applicationId, gcmSenderID: messagingSenderId)
+            options.apiKey = apiKey
+            options.projectID = projectId
+            options.storageBucket = storageBucket
+            if !bundleId.isEmpty { options.bundleID = bundleId }
+            FirebaseApp.configure(options: options)
+        }
+    }
+
+    func logEvent(name: String, parameters: [String: String]) async throws {
+        guard !name.isEmpty else {
+            throw ChannelFailure("invalid_argument", "An event name is required")
+        }
+        Analytics.logEvent(name, parameters: parameters)
+    }
+
+    func log(message: String) async throws {
+        guard !message.isEmpty else {
+            throw ChannelFailure("invalid_argument", "A message is required")
+        }
+        Crashlytics.crashlytics().log(message)
+    }
+
+    func recordError(message: String) async throws {
+        guard !message.isEmpty else {
+            throw ChannelFailure("invalid_argument", "An error message is required")
+        }
+        Crashlytics.crashlytics().record(
+            error: NSError(
+                domain: "DotNative.Firebase", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message]))
+    }
+
+    func setCustomKey(key: String, value: String) async throws {
+        guard !key.isEmpty else {
+            throw ChannelFailure("invalid_argument", "A key and a value are required")
+        }
+        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+    }
+
+    func getToken() async throws -> String {
+        let failure: String? = await withCheckedContinuation { continuation in
+            ApnsRegistration.prepare { continuation.resume(returning: $0) }
+        }
+        if let failure { throw ChannelFailure("unavailable", failure) }
+        return try await withCheckedThrowingContinuation { continuation in
+            Messaging.messaging().token { token, error in
+                if let token, !token.isEmpty {
+                    continuation.resume(returning: token)
+                } else {
+                    continuation.resume(
+                        throwing: ChannelFailure(
+                            "unavailable", error?.localizedDescription ?? "Token request failed"))
+                }
+            }
+        }
+    }
+
+    func requestNotificationPermission() async throws -> String {
+        let granted: Bool = await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().requestAuthorization(options: [
+                .alert, .badge, .sound,
+            ]) { granted, _ in continuation.resume(returning: granted) }
+        }
+        if granted { ApnsRegistration.register() }
+        return granted ? "authorized" : "denied"
+    }
+
+    func fetchRemoteConfig() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            RemoteConfig.remoteConfig().fetchAndActivate { _, error in
+                if let error {
+                    continuation.resume(
+                        throwing: ChannelFailure("firebase", error.localizedDescription))
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    func getRemoteString(key: String) async throws -> String {
+        guard !key.isEmpty else {
+            throw ChannelFailure("invalid_argument", "A Remote Config key is required")
+        }
+        return RemoteConfig.remoteConfig().configValue(forKey: key).stringValue
     }
 }
 
