@@ -13,40 +13,43 @@ public static class FilePickerServices
 {
     public static IServiceCollection AddFilePicker(this IServiceCollection services)
     {
+        services.AddFilePickerApi();
         services.TryAddSingleton<IFilePicker, ChannelFilePicker>();
         return services;
     }
 }
 
-internal sealed class ChannelFilePicker(IPlatformChannels channels) : IFilePicker
+internal sealed class ChannelFilePicker(IFilePickerApi api, IPlatformChannels channels)
+    : IFilePicker
 {
     private static long _operation;
 
     public async Task<PickedFile?> PickAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var channel = channels.Get("dotnative.file-picker");
         var operation = Interlocked.Increment(ref _operation);
-        var arguments = new Dictionary<string, object?> { ["operation"] = operation };
-        // Keep receiving the original result after cancellation: a selected file
-        // can race the cancel message, and its handle still needs releasing.
-        var pending = channel.InvokeAsync("pick", arguments);
-        using var registration = cancellationToken.Register(() =>
-            _ = CancelPick(channel, arguments)
-        );
-        var result = await pending.ConfigureAwait(false);
-        if (result is null)
+        // Complete the contract handshake first. Once it has run, PickAsync below hands the
+        // request to the dispatcher synchronously, so a cancelPick sent from the token
+        // registration is always ordered after the pick it refers to (the dispatcher is FIFO).
+        // Without this the first pick and its cancelPick would both wait on the handshake and
+        // could be sent in either order, leaving the dialog open after a cancelled pick.
+        await TypedChannel
+            .Get(channels, FilePickerApiRegistration.Contract)
+            .VerifyAsync(cancellationToken)
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        // The token is deliberately not part of the contract method: keep receiving the
+        // original result after cancellation. A selected file can race the cancel message
+        // and its handle still needs releasing.
+        var pending = api.PickAsync(operation);
+        using var registration = cancellationToken.Register(() => _ = CancelPick(operation));
+        var selection = await pending.ConfigureAwait(false);
+        if (selection is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
-        if (
-            result is not Dictionary<string, object?> map
-            || map["handle"] is not long handle
-            || map["name"] is not string name
-        )
-            throw new InvalidDataException("Invalid file picker result.");
-        var file = new PickedFile(channel, handle, name, map.GetValueOrDefault("length") as long?);
+        var file = new PickedFile(api, selection.Handle, selection.Name, selection.Length);
         if (cancellationToken.IsCancellationRequested)
         {
             await file.DisposeAsync();
@@ -55,14 +58,11 @@ internal sealed class ChannelFilePicker(IPlatformChannels channels) : IFilePicke
         return file;
     }
 
-    private static async Task CancelPick(
-        MethodChannel channel,
-        Dictionary<string, object?> arguments
-    )
+    private async Task CancelPick(long operation)
     {
         try
         {
-            await channel.InvokeAsync("cancelPick", arguments).ConfigureAwait(false);
+            await api.CancelPickAsync(operation).ConfigureAwait(false);
         }
         catch (Exception)
         { /* Original request owns transport/session failure reporting. */
@@ -72,17 +72,14 @@ internal sealed class ChannelFilePicker(IPlatformChannels channels) : IFilePicke
 
 public sealed class PickedFile : IAsyncDisposable
 {
-    private readonly MethodChannel channel;
-
+    private readonly IFilePickerApi api;
     private readonly long handle;
 
-    internal PickedFile(MethodChannel channel, long handle, string name, long? length) =>
-        (this.channel, this.handle, Name, Length) = (channel, handle, name, length);
+    internal PickedFile(IFilePickerApi api, long handle, string name, long? length) =>
+        (this.api, this.handle, Name, Length) = (api, handle, name, length);
 
     private int _disposed;
-
     public string Name { get; }
-
     public long? Length { get; }
 
     public async Task<Stream> OpenReadAsync(CancellationToken cancellationToken = default)
@@ -90,11 +87,10 @@ public sealed class PickedFile : IAsyncDisposable
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         // Once a resource-creating request is sent, receive its handle before
         // observing cancellation so a late native success cannot leak a stream.
+        // The token is therefore not part of the contract method.
         cancellationToken.ThrowIfCancellationRequested();
-        var result = await channel.InvokeAsync("openRead", Args(handle)).ConfigureAwait(false);
-        if (result is not long stream)
-            throw new InvalidDataException("Invalid file stream handle.");
-        var reader = new PluginReadStream(channel, stream);
+        var stream = await api.OpenReadAsync(handle).ConfigureAwait(false);
+        var reader = new PluginReadStream(api, stream);
         if (cancellationToken.IsCancellationRequested)
         {
             await reader.DisposeAsync();
@@ -103,13 +99,12 @@ public sealed class PickedFile : IAsyncDisposable
         return reader;
     }
 
-    internal static Dictionary<string, object?> Args(long id) => new() { ["handle"] = id };
-
-    internal static async Task Release(MethodChannel channel, string method, long handle)
+    /// <summary>Releases a native resource; session teardown owns whatever is left.</summary>
+    internal static async Task Release(Func<Task> call)
     {
         try
         {
-            await channel.InvokeAsync(method, Args(handle)).ConfigureAwait(false);
+            await call().ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
         { /* Session reset owns remaining native resources. */
@@ -120,24 +115,18 @@ public sealed class PickedFile : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            await Release(channel, "releaseFile", handle).ConfigureAwait(false);
+            await Release(() => api.ReleaseFileAsync(handle)).ConfigureAwait(false);
     }
 }
 
-internal sealed class PluginReadStream(MethodChannel channel, long handle) : Stream
+internal sealed class PluginReadStream(IFilePickerApi api, long handle) : Stream
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-
     private bool _disposed;
-
     public override bool CanRead => !_disposed;
-
     public override bool CanSeek => false;
-
     public override bool CanWrite => false;
-
     public override long Length => throw new NotSupportedException();
-
     public override long Position
     {
         get => throw new NotSupportedException();
@@ -167,10 +156,9 @@ internal sealed class PluginReadStream(MethodChannel channel, long handle) : Str
                 return 0;
             // Do not cancel an in-flight read: discarding returned bytes would
             // advance the native stream and silently corrupt the next read.
-            var args = PickedFile.Args(handle);
-            args["count"] = Math.Min(buffer.Length, 65536);
-            var result = await channel.InvokeAsync("read", args).ConfigureAwait(false);
-            if (result is not byte[] bytes || bytes.Length > Math.Min(buffer.Length, 65536))
+            var count = Math.Min(buffer.Length, 65536);
+            var bytes = await api.ReadAsync(handle, count).ConfigureAwait(false);
+            if (bytes.Length > count)
                 throw new InvalidDataException("Invalid file read result.");
             bytes.CopyTo(buffer);
             return bytes.Length;
@@ -189,7 +177,7 @@ internal sealed class PluginReadStream(MethodChannel channel, long handle) : Str
             if (!_disposed)
             {
                 _disposed = true;
-                await PickedFile.Release(channel, "closeStream", handle).ConfigureAwait(false);
+                await PickedFile.Release(() => api.CloseStreamAsync(handle)).ConfigureAwait(false);
             }
         }
         finally

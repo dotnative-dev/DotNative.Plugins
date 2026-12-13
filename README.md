@@ -30,10 +30,19 @@ User dismissal returns `null`. Cancellation via the supplied token throws `Opera
 
 The package includes native sources, a `dotnative/plugin.json` manifest and `buildTransitive` targets. The CLI discovers package plugins from restored `project.assets.json` and selects platform sources for the target. DotNative.App compiles/stages transitive inputs during publish. Repository previews also discover source `ProjectReference`s. No per-app source edits are needed for implementation selection.
 
-The C# facade and native implementations use the same channel name directly:
-`dotnative.file-picker`. Channel files and code generation are not required.
+## Typed contract
 
-Method names remain strings inside the plugin implementation. Application code sees only `IFilePicker`; later contract generation can replace the internal method strings without changing the transport.
+The wire protocol is declared once in `FilePickerContract.cs` (`IFilePickerApi`, channel `dotnative.file-picker` v1) and the managed client and every native protocol are generated from it. The method names and argument/result shapes are the original protocol (`pick`, `cancelPick`, `openRead`, `read`, `closeStream`, `releaseFile`), so native and managed code of different releases stay compatible; a native without the generated `dotnative.file-picker#contract` meta channel is treated as a legacy implementation. Every method is asynchronous, and none takes a `CancellationToken`: `PickAsync` keeps waiting for its result after cancellation (a file chosen while `cancelPick` is in flight is released), and reads are never abandoned in flight.
+
+The platform implementations (`Platform/*/FilePickerPlugin.*`) implement the generated `FilePickerApi` and register it with `FilePickerApiChannel.register` / `RegisterFilePickerApi`. After changing the contract, regenerate `Platform/*/Contracts.g.*` and `dotnative/contracts.lock`:
+
+```sh
+dotnet run --project <DotNative checkout>/tools/DotNative.Cli -- plugin generate --project .
+```
+
+Until the DotNative NuGet release that ships the contract generator (the pinned `DotNative` package reference is `0.1.0-preview.10`, which predates it), the typed contract builds only against a DotNative source checkout (`DotNativeSourceRoot`); update the package version after that release.
+
+The build fails with `DNCH100` while they are stale (`plugin generate --check` verifies without writing). Native errors surface as `NativeChannelException` (a `PluginException`) with the native code.
 
 Current scope: one local file of any type and a read-only stream. Type filters, multiple selection, and persistent grants are not included. Windows uses a modal native dialog; cancellation cannot dismiss that dialog until it returns. Linux requires an active GTK4 window and local filesystem selection. An unavailable presenter, non-local document provider, or native access failure is returned as a `PluginException`, never as an empty successful selection. Native source edits require restarting `dotnative run`; C# UI edits use the existing hot reload session.
 

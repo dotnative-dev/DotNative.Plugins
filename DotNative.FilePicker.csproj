@@ -38,6 +38,21 @@
     <None Remove="ORIGIN.md" />
     <None Include="ORIGIN.md" Pack="true" PackagePath="ORIGIN.md" />
   </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!--
+    Typed contract (FilePickerContract.cs): the generator emits the managed client; the native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). Until the DotNative NuGet package that
+    ships the generator is released, the typed contract builds only against a DotNative source
+    checkout (DotNativeSourceRoot).
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

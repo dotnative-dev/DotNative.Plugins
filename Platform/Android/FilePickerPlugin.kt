@@ -7,139 +7,48 @@ import android.provider.OpenableColumns
 import java.io.InputStream
 import java.util.concurrent.Executors
 
-class FilePickerPlugin(private val activity: Activity) {
-
+/**
+ * Implements the generated [FilePickerApi] (Contracts.g.kt, generated from FilePickerContract.cs).
+ * Requests arrive on the main looper; file I/O runs on a single worker thread and completes the
+ * [NativeResult] from there (the SDK marshals the reply back to the main looper).
+ */
+class FilePickerPlugin(private val activity: Activity) : FilePickerApi {
     private val io = Executors.newSingleThreadExecutor()
     private val files = mutableMapOf<Long, Uri>()
     private val streams = mutableMapOf<Long, InputStream>()
     private var next = 0L
     private var picking = false
     private var operation: Long? = null
-    private var pending: PluginReply? = null
+    private var pending: NativeResult<FilePickerSelection?>? = null
     private var pickerCode: Int? = null
 
     init {
-
-        val channel = NativeChannels.channel("dotnative.file-picker")
-        channel.onDetach = {
-            io.shutdown()
-        }
+        FilePickerApiChannel.register(this)
+        val contract = FilePickerApiChannel.contract
+        val channel = NativeChannels.channel(contract.name, contract.version)
+        channel.onDetach = { io.shutdown() }
         channel.onReset = {
             io.execute {
-                streams.values.forEach {
-                    runCatching {
-                        it.close()
-                    }
-                }
+                streams.values.forEach { runCatching { it.close() } }
                 streams.clear()
                 files.clear()
             }
         }
-        channel.handle("pick") { args, reply ->
-            pick(args, reply)
-        }
-        channel.handle("cancelPick") { args, reply ->
-            val id = (args as? Map<*, *>)?.get("operation") as? Long
-            if (id != null && id == operation) {
-
-                pending?.success()
-                pending = null
-                operation = null
-                picking = false
-                pickerCode?.let {
-                    NativeChannels.cancelResult(it)
-                    activity.finishActivity(it)
-                }
-                pickerCode = null
-            }
-            reply.success()
-        }
-        for (method in listOf("openRead", "read", "closeStream", "releaseFile")) {
-
-            channel.handle(method) { args, reply ->
-                io.execute {
-                    try {
-
-                        val fields = args as? Map<*, *> ?: error("Expected arguments")
-                        val handle = fields["handle"] as? Long ?: error("Expected file handle")
-                        val value: Any? =
-                            when (method) {
-                                "openRead" -> {
-
-                                    val uri = files[handle] ?: error("File handle closed")
-                                    val id = id()
-                                    streams[id] =
-                                        activity.contentResolver.openInputStream(uri)
-                                            ?: error("Cannot open file")
-                                    id
-                                }
-                                "read" -> {
-
-                                    val stream = streams[handle] ?: error("Stream closed")
-                                    val count =
-                                        fields["count"] as? Long ?: error("Expected read length")
-                                    require(count in 1..65536)
-                                    val bytes = ByteArray(count.toInt())
-                                    val n = stream.read(bytes)
-                                    bytes.copyOf(if (n < 0) 0 else n)
-                                }
-                                "closeStream" -> {
-
-                                    streams.remove(handle)?.close()
-                                    null
-                                }
-                                "releaseFile" -> {
-
-                                    files.remove(handle)
-                                    null
-                                }
-                                else -> error("Unknown method")
-                            }
-                        NativeChannels.main.post {
-                            if (!reply.success(value) && method == "openRead" && !io.isShutdown)
-                                io.execute {
-                                    runCatching {
-                                        streams.remove(value as Long)?.close()
-                                    }
-                                }
-                        }
-                    } catch (error: Exception) {
-
-                        NativeChannels.main.post {
-                            reply.failure(
-                                "file_access_failed",
-                                error.message ?: "Cannot access file",
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
-    private fun id(): Long {
-
-        check(next < Long.MAX_VALUE && files.size + streams.size < 256)
-        return ++next
-    }
-
-    private fun pick(args: Any?, reply: PluginReply) {
-
+    override fun pick(operation: Long, result: NativeResult<FilePickerSelection?>) {
         if (picking) {
-
-            reply.failure("busy", "A picker is already open")
+            result.failure(NativeChannelException("busy", "A picker is already open"))
             return
         }
         if (activity.isFinishing || activity.isDestroyed) {
-
-            reply.failure("unavailable", "Activity is not available")
+            result.failure(NativeChannelException("unavailable", "Activity is not available"))
             return
         }
         picking = true
-        operation = (args as? Map<*, *>)?.get("operation") as? Long
-        pending = reply
+        this.operation = operation
+        pending = result
         try {
-
             val intent =
                 Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
@@ -151,13 +60,11 @@ class FilePickerPlugin(private val activity: Activity) {
                     pickerCode = null
                     val uri = data?.data
                     if (status != Activity.RESULT_OK || uri == null) {
-
-                        reply.success()
+                        result.success(null)
                         return@launch
                     }
                     io.execute {
                         try {
-
                             var name = "Selected file"
                             var size: Long? = null
                             activity.contentResolver
@@ -170,43 +77,107 @@ class FilePickerPlugin(private val activity: Activity) {
                                 )
                                 ?.use { cursor ->
                                     if (cursor.moveToFirst()) {
-
                                         if (!cursor.isNull(0)) name = cursor.getString(0)
                                         if (!cursor.isNull(1)) size = cursor.getLong(1)
                                     }
                                 }
                             val handle = id()
                             files[handle] = uri
-                            val value = mapOf("handle" to handle, "name" to name, "length" to size)
+                            val selection = FilePickerSelection(handle, name, size)
                             NativeChannels.main.post {
-                                if (!reply.success(value) && !io.isShutdown)
-                                    io.execute {
-                                        files.remove(handle)
-                                    }
+                                result.success(selection)
+                                // Nobody receives the file (session reset): release it.
+                                if (result.isCancelled && !io.isShutdown)
+                                    io.execute { files.remove(handle) }
                             }
                         } catch (error: Exception) {
-
-                            NativeChannels.main.post {
-                                reply.failure(
-                                    "file_access_failed",
-                                    error.message ?: "Cannot access file",
-                                )
-                            }
+                            result.failure(accessFailed(error))
                         }
                     }
                 }
             pickerCode = code
-            reply.onCancel = {
+            result.onCancel {
                 picking = false
                 NativeChannels.cancelResult(code)
-                runCatching {
-                    activity.finishActivity(code)
-                }
+                runCatching { activity.finishActivity(code) }
             }
         } catch (error: Exception) {
-
             picking = false
-            reply.failure("unavailable", error.message ?: "No document picker available")
+            result.failure(
+                NativeChannelException("unavailable", error.message ?: "No document picker available")
+            )
         }
+    }
+
+    override fun cancelPick(operation: Long, result: NativeResult<Unit>) {
+        if (operation == this.operation) {
+            pending?.success(null)
+            pending = null
+            this.operation = null
+            picking = false
+            pickerCode?.let {
+                NativeChannels.cancelResult(it)
+                activity.finishActivity(it)
+            }
+            pickerCode = null
+        }
+        result.success(Unit)
+    }
+
+    override fun openRead(handle: Long, result: NativeResult<Long>) {
+        work(result, discard = { streams.remove(it)?.close() }) {
+            val uri = files[handle] ?: error("File handle closed")
+            val id = id()
+            streams[id] = activity.contentResolver.openInputStream(uri) ?: error("Cannot open file")
+            id
+        }
+    }
+
+    override fun read(handle: Long, count: Int, result: NativeResult<ByteArray>) {
+        work(result) {
+            val stream = streams[handle] ?: error("Stream closed")
+            require(count in 1..65536)
+            val bytes = ByteArray(count)
+            val n = stream.read(bytes)
+            bytes.copyOf(if (n < 0) 0 else n)
+        }
+    }
+
+    override fun closeStream(handle: Long, result: NativeResult<Unit>) {
+        work(result) { streams.remove(handle)?.close() ?: Unit }
+    }
+
+    override fun releaseFile(handle: Long, result: NativeResult<Unit>) {
+        work(result) {
+            files.remove(handle)
+            Unit
+        }
+    }
+
+    /**
+     * Runs [body] on the I/O thread and completes [result] on the main looper. When the caller is
+     * gone by then (session reset), [discard] gives back what [body] created.
+     */
+    private fun <T> work(result: NativeResult<T>, discard: (T) -> Unit = {}, body: () -> T) {
+        io.execute {
+            try {
+                val value = body()
+                NativeChannels.main.post {
+                    result.success(value)
+                    if (result.isCancelled && !io.isShutdown)
+                        io.execute { runCatching { discard(value) } }
+                }
+            } catch (error: Exception) {
+                result.failure(accessFailed(error))
+            }
+        }
+    }
+
+    private fun accessFailed(error: Exception) =
+        NativeChannelException("file_access_failed", error.message ?: "Cannot access file")
+
+    private fun id(): Long {
+        check(next < Long.MAX_VALUE && files.size + streams.size < 256)
+        return ++next
     }
 }
