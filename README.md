@@ -28,8 +28,8 @@ selects the culture used for the AM/PM wheel and for the native picker.
 10, 12, 15, 20 and 30 are valid. The initial time snaps down onto that step.
 Dismissal returns null.
 
-On net10.0, `services.WheelTimePicker` is the extension property. On net9.0,
-call `services.WheelTimePicker()`.
+`services.WheelTimePicker` is a C# 14 extension property.
+Requires .NET 10 SDK; targets net10.0.
 
 ## Desktop
 

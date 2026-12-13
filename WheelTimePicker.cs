@@ -173,13 +173,8 @@ public static class WheelTimePickerServices
 
 public static class WheelTimePickerServiceProviderExtensions
 {
-#if NET10_0_OR_GREATER
     extension(IServiceProvider services)
     {
         public IWheelTimePicker WheelTimePicker => services.GetRequiredService<IWheelTimePicker>();
     }
-#else
-    public static IWheelTimePicker WheelTimePicker(this IServiceProvider services) =>
-        services.GetRequiredService<IWheelTimePicker>();
-#endif
 }
