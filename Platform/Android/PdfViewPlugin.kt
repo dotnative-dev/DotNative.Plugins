@@ -19,7 +19,7 @@ import android.widget.TextView
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Implements the generated [PdfViewApi] (Contracts.g.kt, generated from PdfViewContract.cs). */
+/** Implements the generated [PdfViewApi] (DotNative.PdfView.Contracts.g.kt, generated from PdfViewContract.cs). */
 class PdfViewPlugin(private val activity: Activity) : PdfViewApi {
     private var session: Session? = null
 

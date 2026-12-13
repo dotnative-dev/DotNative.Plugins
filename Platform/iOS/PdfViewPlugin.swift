@@ -1,7 +1,7 @@
 import PDFKit
 import UIKit
 
-/// Implements the generated `PdfViewApi` (Contracts.g.swift, generated from PdfViewContract.cs).
+/// Implements the generated `PdfViewApi` (DotNative.PdfView.Contracts.g.swift, generated from PdfViewContract.cs).
 @MainActor final class PdfViewPlugin: PdfViewApi {
     private static var instance: PdfViewPlugin?
     private var viewer: PdfController?

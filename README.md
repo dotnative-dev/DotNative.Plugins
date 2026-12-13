@@ -37,7 +37,7 @@ Android needs INTERNET permission for download and the DotNative host's platform
 
 ## Typed channel contract
 
-The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cacheDirectory`, `present`, and the `invalid_pdf` error). `Platform/*/Contracts.g.*` and `dotnative/contracts.lock` are generated from it with `dotnative plugin generate` (run `--check` in CI) and the Swift/Kotlin plugins implement the generated `PdfViewApi`. The wire protocol is unchanged: method names, argument maps and error codes are the original ones, so older managed or native halves still interoperate. The generator is wired from a local DotNative checkout (`DotNativeSourceRoot`); the NuGet fallback `PackageReference DotNative` (0.1.0-preview.10) predates it and gains it with the next DotNative release.
+The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cacheDirectory`, `present`, and the `invalid_pdf` error). `Platform/*/DotNative.PdfView.Contracts.g.*` and `dotnative/contracts.lock` are generated from it with `dotnative plugin generate` (run `--check` in CI) and the Swift/Kotlin plugins implement the generated `PdfViewApi`. The wire protocol is unchanged: method names, argument maps and error codes are the original ones, so older managed or native halves still interoperate. The generator is wired from a local DotNative checkout (`DotNativeSourceRoot`); the NuGet fallback `PackageReference DotNative` (0.1.0-preview.10) predates it and gains it with the next DotNative release.
 
 ## Validation
 

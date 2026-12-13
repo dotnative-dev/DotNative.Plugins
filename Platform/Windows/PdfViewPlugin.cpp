@@ -1,13 +1,13 @@
 // Windows PDF viewer: Windows.Data.Pdf renders pages to PNG streams, WIC decodes them into a
 // DIB and a plain Win32 window owned by the host window displays the bitmap. No WebView.
-// Implements the generated PdfViewApi (Contracts.g.hpp, generated from PdfViewContract.cs).
+// Implements the generated PdfViewApi (DotNative.PdfView.Contracts.g.hpp, generated from PdfViewContract.cs).
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <wincodec.h>
 #include <shcore.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.PdfView.Contracts.g.hpp"
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Data.Pdf.h>
 #include <winrt/Windows.Storage.h>

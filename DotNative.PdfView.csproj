@@ -35,7 +35,7 @@
   </ItemGroup>
   <!--
     Typed contract (PdfViewContract.cs): the generator emits the managed client; the native
-    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    sources Platform/*/DotNative.PdfView.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
     generate'. The generator ships with DotNative after 0.1.0-preview.10, so the build wires it
     from a local DotNative checkout (DotNativeSourceRoot) only.
   -->

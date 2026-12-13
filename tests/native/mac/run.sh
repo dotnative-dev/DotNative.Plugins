@@ -7,5 +7,5 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../.." && pwd)
 DOTNATIVE_ROOT=${DOTNATIVE_ROOT:-$ROOT/../dotNative}
 OUT=$(mktemp -d)
 cc -c "$ROOT/tests/native/mac/TransportStub.c" -o "$OUT/TransportStub.o"
-swiftc -swift-version 5 -parse-as-library "$ROOT/tests/native/mac/Harness.swift" "$ROOT/Platform/Mac/Contracts.g.swift" "$ROOT/Platform/Mac/PdfViewPlugin.swift" "$DOTNATIVE_ROOT"/native/plugins/apple/*.swift "$OUT/TransportStub.o" -o "$OUT/PdfSmoke"
+swiftc -swift-version 5 -parse-as-library "$ROOT/tests/native/mac/Harness.swift" "$ROOT/Platform/Mac/DotNative.PdfView.Contracts.g.swift" "$ROOT/Platform/Mac/PdfViewPlugin.swift" "$DOTNATIVE_ROOT"/native/plugins/apple/*.swift "$OUT/TransportStub.o" -o "$OUT/PdfSmoke"
 "$OUT/PdfSmoke"
