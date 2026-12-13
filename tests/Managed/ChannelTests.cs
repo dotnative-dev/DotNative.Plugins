@@ -121,9 +121,103 @@ internal static class ChannelTests
 
         // The handshake ran once against a native that reports the generated hash.
         Equal(1, fixture.Native.Count("describe"));
+        DesktopRouting();
+        Migration();
         Console.WriteLine(
             "PASS channel roundtrip, wire shapes, sync reads, errors, cancellation, namespaces"
         );
+    }
+
+    private static string NewId() => "Tests.Desktop." + Guid.NewGuid().ToString("N");
+
+    private static void DesktopRouting()
+    {
+        // Desktop defaults to the native channel; the file store is not touched.
+        var id = NewId();
+        using (var fixture = new Fixture())
+        {
+            var preferences = Preferences.Create(fixture.Channels, PresentationTarget.Local, id);
+            Await(fixture, preferences.SetAsync("k", "native"));
+            Equal("native", Await(fixture, preferences.GetAsync("k", "")));
+            Equal("native", (string)fixture.Native.Value(id, "k")!);
+            Check(!File.Exists(new FilePreferences(id).StorePath));
+        }
+        // No channels: file store, as before.
+        Check(Preferences.Create(null, PresentationTarget.Local, id) is FilePreferences);
+        // No native plugin (missing_plugin): falls back to the file store, permanently.
+        using (var fixture = new Fixture())
+        {
+            fixture.Native.MissingPlugin = true;
+            var preferences = Preferences.Create(fixture.Channels, PresentationTarget.Local, id);
+            Await(fixture, preferences.SetAsync("k", "file"));
+            Equal("file", Await(fixture, preferences.GetAsync("k", "")));
+            Check(Await(fixture, preferences.ContainsKeyAsync("k")));
+            fixture.Native.MissingPlugin = false;
+            var total = fixture.Native.Total;
+            Equal("file", Await(fixture, preferences.GetAsync("k", "")));
+            Equal(total, fixture.Native.Total);
+        }
+        Equal("file", new FilePreferences(id).GetAsync("k", "").GetAwaiter().GetResult());
+        Cleanup(id);
+    }
+
+    private static void Cleanup(string id)
+    {
+        var directory = Path.GetDirectoryName(new FilePreferences(id).StorePath)!;
+        if (Directory.Exists(directory))
+            Directory.Delete(directory, true);
+    }
+
+    private static void Migration()
+    {
+        var id = NewId();
+        var old = new FilePreferences(id);
+        old.SetAsync("s", "text").GetAwaiter().GetResult();
+        old.SetAsync("b", true).GetAwaiter().GetResult();
+        old.SetAsync("i", 7).GetAwaiter().GetResult();
+        old.SetAsync("l", long.MaxValue).GetAwaiter().GetResult();
+        old.SetAsync("d", 0.25).GetAwaiter().GetResult();
+        old.SetAsync("a", new[] { "x", "y" }).GetAwaiter().GetResult();
+        old.SetAsync("clash", "old").GetAwaiter().GetResult();
+        using (var fixture = new Fixture())
+        {
+            fixture.Native.Seed(id, "clash", "native");
+            // Two instances (two processes) race on first use.
+            var first = Preferences.Create(fixture.Channels, PresentationTarget.Local, id);
+            var second = Preferences.Create(fixture.Channels, PresentationTarget.Local, id);
+            var reads = Task.WhenAll(first.GetAsync("s", ""), second.GetAsync("s", ""));
+            fixture.Pump(reads);
+            Equal("text", reads.Result[0]);
+            Equal("text", reads.Result[1]);
+            var native = fixture.Native;
+            Equal("text", (string)native.Value(id, "s")!);
+            Equal(true, (bool)native.Value(id, "b")!);
+            Equal(7L, (long)native.Value(id, "i")!);
+            Equal(long.MaxValue, (long)native.Value(id, "l")!);
+            Equal(0.25, (double)native.Value(id, "d")!);
+            Check(((IReadOnlyList<object?>)native.Value(id, "a")!).Count == 2);
+            Equal("native", (string)native.Value(id, "clash")!); // never overwritten
+            Check(native.Has(id, DesktopPreferences.MigrationMarker));
+            Check(!File.Exists(old.StorePath) && File.Exists(old.StorePath + ".migrated"));
+            Equal(7, native.Sets); // six copied entries (clash skipped) plus the marker, once
+            // Idempotent: a later instance does nothing, even if the old file comes back.
+            var sets = native.Sets;
+            File.WriteAllText(old.StorePath, "{\"late\":1}");
+            var third = Preferences.Create(fixture.Channels, PresentationTarget.Local, id);
+            Equal("text", Await(fixture, third.GetAsync("s", "")));
+            Equal(sets, native.Sets);
+            Check(!native.Has(id, "late") && File.Exists(old.StorePath));
+        }
+        // Nothing to migrate: no marker, no writes.
+        var other = NewId();
+        using (var fixture = new Fixture())
+        {
+            var preferences = Preferences.Create(fixture.Channels, PresentationTarget.Local, other);
+            Check(!Await(fixture, preferences.ContainsKeyAsync("x")));
+            Equal(0, fixture.Native.Sets);
+        }
+        Cleanup(id);
+        Cleanup(other);
     }
 
     private static void Check(
@@ -254,6 +348,15 @@ internal static class ChannelTests
         private readonly Queue<byte[]> replies = new();
         public PlatformChannels Channels = null!;
         public (string Code, string Message)? FailNext;
+        public bool MissingPlugin;
+        public int Sets => calls.Count(c => c.Method.StartsWith("set"));
+
+        public bool Has(string app, string key) => store.ContainsKey((app, key));
+
+        public object? Value(string app, string key) => store.GetValueOrDefault((app, key));
+
+        public void Seed(string app, string key, object value) => store[(app, key)] = value;
+
         public int Total => calls.Count(c => c.Method != "describe");
 
         public int Count(string method) => calls.Count(c => c.Method == method);
@@ -275,6 +378,19 @@ internal static class ChannelTests
             var method = (string)body["method"]!;
             var arguments = body["arguments"] as Dictionary<string, object?> ?? new();
             calls.Add(new(method, arguments));
+            if (MissingPlugin)
+            {
+                Reply(
+                    request,
+                    1,
+                    new Dictionary<string, object?>
+                    {
+                        ["code"] = "missing_plugin",
+                        ["message"] = "No native plugin is registered for this channel.",
+                    }
+                );
+                return;
+            }
             if (BinaryPrimitives.ReadUInt32LittleEndian(message[8..]) == MetaId.Value)
             {
                 Reply(

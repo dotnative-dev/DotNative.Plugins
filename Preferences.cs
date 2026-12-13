@@ -20,6 +20,8 @@ public sealed class FilePreferences : IPreferences
 {
     private readonly string path;
 
+    internal string StorePath => path;
+
     public FilePreferences(string applicationId, PresentationTarget? target = null)
     {
         PlatformGuard.Desktop(target ?? PresentationTarget.Local);
@@ -140,46 +142,76 @@ public sealed class FilePreferences : IPreferences
             .ConfigureAwait(false);
     }
 
-    private async Task<T> Access<T>(
-        bool write,
-        Func<Dictionary<string, JsonElement>, T> action,
-        CancellationToken token
-    )
+    private async Task<FileStream> Lock(CancellationToken token)
     {
         // The OS releases this exclusive handle on crash; no stale lock-file ownership.
-        FileStream held;
         while (true)
         {
             token.ThrowIfCancellationRequested();
             try
             {
-                held = new FileStream(
+                return new FileStream(
                     path + ".lock",
                     FileMode.OpenOrCreate,
                     FileAccess.ReadWrite,
                     FileShare.None
                 );
-                break;
             }
             catch (IOException error) when ((error.HResult & 0xffff) is 11 or 32 or 33 or 35)
             {
                 await Task.Delay(25, token).ConfigureAwait(false);
             }
         }
-        using (held)
+    }
+
+    private async Task<Dictionary<string, JsonElement>> Read(CancellationToken token)
+    {
+        var map = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (File.Exists(path))
         {
-            var map = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            if (File.Exists(path))
-            {
-                if (new FileInfo(path).Length > 4 * 1024 * 1024)
-                    throw new InvalidDataException("Preference file exceeds 4 MiB.");
-                using var document = JsonDocument.Parse(
-                    await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)
-                );
-                foreach (var entry in document.RootElement.EnumerateObject())
-                    if (!map.TryAdd(entry.Name, entry.Value.Clone()))
-                        throw new InvalidDataException("Duplicate preference key.");
-            }
+            if (new FileInfo(path).Length > 4 * 1024 * 1024)
+                throw new InvalidDataException("Preference file exceeds 4 MiB.");
+            using var document = JsonDocument.Parse(
+                await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)
+            );
+            foreach (var entry in document.RootElement.EnumerateObject())
+                if (!map.TryAdd(entry.Name, entry.Value.Clone()))
+                    throw new InvalidDataException("Duplicate preference key.");
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// Hands every entry to <paramref name="copy"/> while holding the store lock, so concurrent
+    /// processes migrate one at a time. When it returns true the file is renamed to
+    /// <c>preferences.json.migrated</c> (never deleted). Returns false if there is no file.
+    /// </summary>
+    internal async Task<bool> MigrateAsync(
+        Func<Dictionary<string, JsonElement>, Task<bool>> copy,
+        CancellationToken token
+    )
+    {
+        if (!File.Exists(path))
+            return false;
+        using var held = await Lock(token).ConfigureAwait(false);
+        if (!File.Exists(path))
+            return false;
+        var map = await Read(token).ConfigureAwait(false);
+        if (!await copy(map).ConfigureAwait(false))
+            return false;
+        File.Move(path, path + ".migrated", true);
+        return true;
+    }
+
+    private async Task<T> Access<T>(
+        bool write,
+        Func<Dictionary<string, JsonElement>, T> action,
+        CancellationToken token
+    )
+    {
+        using var held = await Lock(token).ConfigureAwait(false);
+        {
+            var map = await Read(token).ConfigureAwait(false);
             var result = action(map);
             if (!write)
                 return result;
@@ -271,17 +303,28 @@ public static class Preferences
     )
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Platform is NativePlatform.IOS or NativePlatform.Android
-            ? CreateNative(channels, applicationId)
-            : new FilePreferences(applicationId ?? DesktopName(), target);
+        if (target.Platform is NativePlatform.IOS or NativePlatform.Android)
+            return CreateNative(channels, applicationId);
+        // Desktop: native store by default; without channels there is only the file store.
+        var name = applicationId ?? DesktopName();
+        if (channels is null)
+            return new FilePreferences(name, target);
+        // A remote renderer's OS has its own native store; the file store is this machine's.
+        if (target.Platform != PresentationTarget.Local.Platform)
+            return CreateNative(channels, name);
+        return new DesktopPreferences(
+            CreateNative(channels, name),
+            new FilePreferences(name, target),
+            migrate: true
+        );
     }
 
     /// <summary>
     /// Creates preferences backed by the native <c>dotnative.preferences</c> channel on any
-    /// platform. <see cref="Create"/> uses it on Android and iOS; on desktop it keeps the file
-    /// storage of <see cref="FilePreferences"/>, so existing data stays where it is. Call this to
-    /// opt a desktop app into the native store (UserDefaults, the Windows application-data
-    /// directory or the XDG config directory).
+    /// platform, without migration or fallback. <see cref="Create"/> uses it on mobile and, with
+    /// a one-time migration from <see cref="FilePreferences"/> and a fallback to it when no native
+    /// plugin is registered, on desktop (UserDefaults, the Windows application-data directory or
+    /// the XDG config directory).
     /// </summary>
     public static IPreferences CreateNative(
         IPlatformChannels? channels,

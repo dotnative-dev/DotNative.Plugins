@@ -1,6 +1,6 @@
 # DotNative.Preferences
 
-Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop keeps atomic file storage by default, and the same channel is implemented natively on macOS (UserDefaults), Windows and Linux (JSON file) for apps that opt in with `Preferences.CreateNative`. Keys are isolated by application ID. These stores are for settings, not secrets.
+Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop uses the same channel, implemented natively on macOS (UserDefaults), Windows and Linux (JSON file). Keys are isolated by application ID. These stores are for settings, not secrets.
 
 ```csharp
 var preferences = Preferences.Create(channels, target);
@@ -47,10 +47,10 @@ with `dotnative plugin generate --project .` (`--check` verifies them). Reads
 (`getString`, `getBool`, `getInteger`, `getDouble`, `getStringList`, `contains`) are synchronous
 native methods; `set*`, `remove` and `clear` are asynchronous. The public `IPreferences` API is unchanged.
 
-**Wire change.** The previous untyped protocol multiplexed every value type through `get` and
+**Breaking wire change (preview.3).** The previous untyped protocol multiplexed every value type through `get` and
 `set` with a dynamic `value`, which a typed contract cannot express, so those two methods are
 now one per value type. `contains`, `remove` and `clear` keep their names and argument names.
-Native and managed code of this release must be used together (they are packaged together).
+Mixed old and new native/managed code (for example a hot-reload host with an older device app) fails; use matching versions. They are packaged together.
 
 Typed protocol errors: `type_mismatch` (the key holds another type; surfaces as
 `InvalidDataException`), `invalid_arguments`, `invalid_value`, `preferences_failed`.
@@ -61,19 +61,28 @@ contain the generator yet; build from source until the next DotNative release.
 
 ## Native desktop stores
 
-`Preferences.Create` keeps `FilePreferences` on desktop so existing data stays where it is.
-`Preferences.CreateNative(channels, applicationId)` selects the native channel on any platform:
+`Preferences.Create` uses the native channel on macOS, Windows and Linux (when channels are supplied;
+`Create(null, ...)` still returns `FilePreferences`):
 
-- macOS: `UserDefaults` suite `dotnative.preferences.<application>` (same file as iOS). The
-  default application is the bundle identifier.
-- Windows: `%LOCALAPPDATA%\<application>\preferences.json` (a JSON file, not the registry,
-  so the format is shared with Linux and with `FilePreferences`).
-- Linux: `$XDG_CONFIG_HOME/<application>/preferences.json` (default `~/.config`). Note that
-  `FilePreferences` uses `$XDG_DATA_HOME` there, so the two stores do not share data on Linux.
+- macOS: `UserDefaults` suite `dotnative.preferences.<application>` (same store as iOS).
+- Windows: `%LOCALAPPDATA%\<application>\preferences.json` (a JSON file, not the registry).
+- Linux: `$XDG_CONFIG_HOME/<application>/preferences.json` (default `~/.config`).
 
-On Windows and Linux the default application is the executable name. Writes replace the file
-atomically under an exclusive `preferences.json.lock`; the file is limited to 4 MiB; entries of a
-type this plugin does not read are preserved. Preferences are not encrypted.
+The application is the explicit ID or the entry assembly name. Writes replace the file atomically under an
+exclusive `preferences.json.lock`; the file is limited to 4 MiB; entries of a type this plugin does not read are
+preserved. Preferences are not encrypted.
+
+**Migration from `FilePreferences`.** On first use per application ID, if the old file store
+(`Application Support`, `$XDG_DATA_HOME` or `%LOCALAPPDATA%` `preferences.json`) exists and the native store has no
+marker key `dotnative.migrated.file-preferences`, every entry is copied (string, bool, integer, double, string[]) into
+the native store, keys that already exist natively are not overwritten, the marker is written, and the old file is
+renamed to `preferences.json.migrated` (never deleted). The copy runs under the old store's lock, so concurrent
+processes migrate one at a time; later runs see the marker or no file and do nothing. Whole-number doubles are stored
+by `FilePreferences` without a fraction and migrate as integers; `GetAsync<double>` still reads them. Entries of other
+JSON types stay in the `.migrated` file.
+
+**Fallback.** If no native plugin is registered (`missing_plugin`), the instance uses `FilePreferences` for the rest of
+its life. `Preferences.CreateNative` selects the native channel without migration or fallback.
 
 ## v0.1.0-preview.3 validation
 
