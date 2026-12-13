@@ -16,42 +16,38 @@ import Security
   }
 
   func read(key: String, applicationId: String?) async throws -> String? {
-    let result = try await perform(.read(try Self.checked(key)), applicationId)
+    let namespace = try Self.namespace(applicationId)
+    let result = try finish(await worker.read(namespace, key: try Self.checked(key)))
     if case .text(let value) = result { return value }
     return nil
   }
 
   func write(key: String, value: String, applicationId: String?) async throws {
+    let namespace = try Self.namespace(applicationId)
     guard value.utf16.count <= 4 * 1024 * 1024 else {
       throw ChannelFailure("invalid_argument", "Invalid secure-storage value")
     }
-    _ = try await perform(.write(try Self.checked(key), value), applicationId)
+    _ = try finish(await worker.write(namespace, key: try Self.checked(key), value: value))
   }
 
   func delete(key: String, applicationId: String?) async throws {
-    _ = try await perform(.delete(try Self.checked(key)), applicationId)
+    let namespace = try Self.namespace(applicationId)
+    _ = try finish(await worker.delete(namespace, key: try Self.checked(key)))
   }
 
   func readAll(applicationId: String?) async throws -> [String: String] {
-    let result = try await perform(.readAll, applicationId)
+    let namespace = try Self.namespace(applicationId)
+    let result = try finish(await worker.readAll(namespace))
     if case .values(let values) = result { return values }
     return [:]
   }
 
   func deleteAll(applicationId: String?) async throws {
-    _ = try await perform(.deleteAll, applicationId)
+    let namespace = try Self.namespace(applicationId)
+    _ = try finish(await worker.deleteAll(namespace))
   }
 
-  private func perform(_ operation: KeychainOperation, _ applicationId: String?) async throws
-    -> KeychainResult
-  {
-    let namespace =
-      (applicationId?.isEmpty == false ? applicationId : nil) ?? Bundle.main.bundleIdentifier
-    guard let namespace,
-      namespace.range(of: "^[A-Za-z0-9_.-]{1,128}$", options: .regularExpression) != nil,
-      namespace != ".", namespace != ".."
-    else { throw ChannelFailure("invalid_argument", "Invalid application identifier") }
-    let result = await worker.perform(operation, namespace)
+  private func finish(_ result: KeychainResult) throws -> KeychainResult {
     try Task.checkCancellation()
     if case .failure(let status) = result {
       throw ChannelFailure(
@@ -61,96 +57,20 @@ import Security
     return result
   }
 
+  private static func namespace(_ applicationId: String?) throws -> String {
+    let namespace =
+      (applicationId?.isEmpty == false ? applicationId : nil) ?? Bundle.main.bundleIdentifier
+    guard let namespace,
+      namespace.range(of: "^[A-Za-z0-9_.-]{1,128}$", options: .regularExpression) != nil,
+      namespace != ".", namespace != ".."
+    else { throw ChannelFailure("invalid_argument", "Invalid application identifier") }
+    return namespace
+  }
+
   private static func checked(_ key: String) throws -> String {
     guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       key.utf16.count <= 1024, !key.contains("\0")
     else { throw ChannelFailure("invalid_argument", "Invalid secure-storage key") }
     return key
-  }
-}
-
-private enum KeychainOperation: Sendable {
-  case read(String)
-  case write(String, String)
-  case delete(String)
-  case readAll
-  case deleteAll
-}
-
-private enum KeychainResult: Sendable {
-  case empty
-  case text(String)
-  case values([String: String])
-  case failure(OSStatus)
-}
-
-// Serializes Keychain operations away from the renderer UI thread.
-private actor KeychainWorker {
-  func perform(_ operation: KeychainOperation, _ namespace: String) -> KeychainResult {
-    if Task.isCancelled { return .empty }
-    var query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "dotnative.secure-storage.\(namespace)",
-      kSecAttrSynchronizable as String: false,
-    ]
-    var status: OSStatus = errSecSuccess
-    switch operation {
-    case .write(let key, let value):
-      query[kSecAttrAccount as String] = key
-      let updates: [String: Any] = [
-        kSecValueData as String: Data(value.utf8),
-        kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-      ]
-      status = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
-      if status == errSecItemNotFound {
-        query.merge(updates) { _, new in new }
-        status = SecItemAdd(query as CFDictionary, nil)
-        // Another process may have created the item between update and add.
-        if status == errSecDuplicateItem {
-          query.removeValue(forKey: kSecValueData as String)
-          query.removeValue(forKey: kSecAttrAccessible as String)
-          status = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
-        }
-      }
-    case .delete(let key):
-      query[kSecAttrAccount as String] = key
-      status = SecItemDelete(query as CFDictionary)
-      if status == errSecItemNotFound { status = errSecSuccess }
-    case .deleteAll:
-      status = SecItemDelete(query as CFDictionary)
-      if status == errSecItemNotFound { status = errSecSuccess }
-    case .read(let key):
-      query[kSecAttrAccount as String] = key
-      query[kSecReturnData as String] = true
-      query[kSecMatchLimit as String] = kSecMatchLimitOne
-      var item: CFTypeRef?
-      status = SecItemCopyMatching(query as CFDictionary, &item)
-      if status == errSecItemNotFound { return .empty }
-      if status == errSecSuccess {
-        guard let data = item as? Data, let value = String(data: data, encoding: .utf8)
-        else { return .failure(errSecDecode) }
-        return .text(value)
-      }
-    case .readAll:
-      query[kSecReturnData as String] = true
-      query[kSecReturnAttributes as String] = true
-      query[kSecMatchLimit as String] = kSecMatchLimitAll
-      var item: CFTypeRef?
-      status = SecItemCopyMatching(query as CFDictionary, &item)
-      if status == errSecItemNotFound { return .values([:]) }
-      if status == errSecSuccess {
-        guard let rows = item as? [[String: Any]] else { return .failure(errSecDecode) }
-        var values: [String: String] = [:]
-        for row in rows {
-          guard let account = row[kSecAttrAccount as String] as? String,
-            let data = row[kSecValueData as String] as? Data,
-            let value = String(data: data, encoding: .utf8)
-          else { return .failure(errSecDecode) }
-          values[account] = value
-        }
-        return .values(values)
-      }
-    }
-    return status == errSecSuccess ? .empty : .failure(status)
   }
 }

@@ -118,3 +118,48 @@ establish Keystore/Keychain persistence or device behavior.
 The package does not depend on DotNative.Paths: desktop lock files use the same
 OS temporary-directory/application-ID location directly. This prevents a
 desktop-only Paths plugin from being discovered during mobile preview.
+
+## Source layout
+
+- `ISecureStorage.cs`: shared application contract.
+- `SecureStorage.cs` and `SecureStorageServices.cs`: platform selection and DI registration.
+- `ChannelSecureStorage.cs`: Android/iOS channel client.
+- `SystemSecureStorage.cs`: shared desktop validation, locking and execution.
+- `Platform/macOS/MacOSSecureStorageBackend.cs`: Keychain and CoreFoundation interop.
+- `Platform/Windows/WindowsSecureStorageBackend.cs`: Windows Credential Manager.
+- `Platform/Linux/LinuxSecureStorageBackend.cs`: libsecret / Secret Service.
+- `Platform/Android/` and `Platform/iOS/`: Kotlin and Swift implementations.
+
+The desktop backends remain in the same managed assembly; splitting the source files does not change runtime platform selection.
+
+### iOS internals
+
+`SecureStoragePlugin.swift` explicitly registers each channel operation.
+`SecureStorageRequest.swift` validates its inputs. One `KeychainWorker` actor
+serializes storage access; its Read, Write, ReadAll and Delete extension files
+contain the individual operations. Delete and DeleteAll share the same OS deletion
+helper, with a single-key query or a whole-service query respectively.
+
+### Without plugin DI registration
+
+Within DotNative startup, UI/lifecycle callbacks or their async continuations:
+
+```csharp
+// After login:
+await SecureStorage.WriteAsync("refresh-token", refreshToken);
+// On a later startup:
+var saved = await SecureStorage.ReadAsync("refresh-token");
+// During logout:
+await SecureStorage.DeleteAsync("refresh-token");
+```
+
+No `AddSecureStorage()` or application argument is required. For manual construction,
+use `var storage = SecureStorage.Create()` and pass that `ISecureStorage` to your objects.
+The runtime selects the current session's channels and renderer target, including remote
+preview. Calls without a current context or after shutdown fail explicitly; no global
+last-created application is used. Independent threads should receive an explicit service.
+Do not retain it beyond its application session. Static calls use the default namespace
+and do not resolve custom DI registrations. Constructor injection remains available.
+
+This API requires the matching framework source containing `PluginRuntime`; older
+published framework packages do not provide it yet.
