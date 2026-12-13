@@ -8,4 +8,13 @@
     <DotNativeNativeFramework Include="PDFKit" />
     <DotNativePluginEntry Include="PdfViewPlugin" />
   </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Mac/*.swift" />
+    <DotNativeNativeFramework Include="PDFKit" />
+    <DotNativePluginEntry Include="PdfViewPlugin" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Windows/*.cpp" />
+    <DotNativePluginEntry Include="PdfViewPlugin" />
+  </ItemGroup>
 </Project>

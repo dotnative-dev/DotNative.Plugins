@@ -60,9 +60,17 @@ public sealed class PdfViewer : IPdfViewer
         CancellationToken cancellationToken = default
     )
     {
-        if (target.Platform is not (NativePlatform.Android or NativePlatform.IOS))
+        if (
+            target.Platform
+            is not (
+                NativePlatform.Android
+                or NativePlatform.IOS
+                or NativePlatform.MacOS
+                or NativePlatform.Windows
+            )
+        )
             throw new PlatformNotSupportedException(
-                "PDF native presentation supports Android and iOS."
+                "PDF native presentation supports Android, iOS, macOS and Windows."
             );
         PdfCache.Validate(source, options);
         if (!await presentation.WaitAsync(0, cancellationToken))
