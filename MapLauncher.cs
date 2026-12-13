@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Globalization;
 using DotNative;
 using DotNative.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,9 +58,6 @@ internal sealed class MapLauncherService(IMapLauncherApi api, PresentationTarget
     public async Task<IReadOnlyList<InstalledMap>> InstalledMapsAsync(
         CancellationToken cancellationToken = default)
     {
-        if (IsDesktop)
-            return [new(MapApp.Google, "Google Maps")];
-
         var items = await api.InstalledAsync(cancellationToken).ConfigureAwait(false);
 
         var maps = new List<InstalledMap>();
@@ -90,15 +85,9 @@ internal sealed class MapLauncherService(IMapLauncherApi api, PresentationTarget
     {
         Validate(latitude, longitude, title);
 
-        if (IsDesktop)
-        {
-            if (app != MapApp.Google)
-                throw new InvalidOperationException(
-                    "Apple Maps is not available on this platform.");
-
-            OpenBrowser(MarkerUrl(latitude, longitude));
-            return Task.CompletedTask;
-        }
+        // Apple Maps does not exist on Windows and Linux; the native side only knows Google Maps.
+        if (IsDesktop && app != MapApp.Google)
+            throw new InvalidOperationException("Apple Maps is not available on this platform.");
 
         return api.ShowMarkerAsync(
             app == MapApp.Apple ? "apple" : "google",
@@ -117,21 +106,5 @@ internal sealed class MapLauncherService(IMapLauncherApi api, PresentationTarget
 
         if (title.Length > 200)
             throw new ArgumentOutOfRangeException(nameof(title));
-    }
-
-    internal static string MarkerUrl(double latitude, double longitude)
-    {
-        var query = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0},{1}",
-            latitude,
-            longitude
-        );
-        return "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(query);
-    }
-
-    private static void OpenBrowser(string url)
-    {
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 }

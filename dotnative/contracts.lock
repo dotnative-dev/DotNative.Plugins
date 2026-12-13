@@ -2,5 +2,7 @@
 generator 1
 contract dotnative.map-launcher v1 71db016b54c12913
 file Platform/Android/Contracts.g.kt sha256:ae3983d5fb7002a516bae03a452fc5817a5fc06f1584ff4256445db87d9fca96
+file Platform/Linux/Contracts.g.hpp sha256:46fc10f7f5034e41290fd169aa2497f82c4a5514f886a0e87855b7249e289418
 file Platform/Mac/Contracts.g.swift sha256:5495081d2ed285f34f0a6c3946174c6a7300f82be41bef7f1ecec589d219ca37
+file Platform/Windows/Contracts.g.hpp sha256:46fc10f7f5034e41290fd169aa2497f82c4a5514f886a0e87855b7249e289418
 file Platform/iOS/Contracts.g.swift sha256:5495081d2ed285f34f0a6c3946174c6a7300f82be41bef7f1ecec589d219ca37
