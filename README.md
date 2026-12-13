@@ -13,10 +13,15 @@ await services.Share
 | Android | `ACTION_SEND` chooser |
 | iOS | `UIActivityViewController` |
 | macOS | `NSSharingServicePicker` |
-| Windows | Not implemented |
-| Linux | Not implemented |
+| Windows | `DataTransferManager` share flyout of the host window (`ShowShareUIForWindow`) |
+| Linux | Copies the text to the clipboard |
 
-The operation completes when the share sheet closes. It does not report whether
+The operation completes when the share sheet closes on iOS and macOS. Android
+and Windows complete once the system share UI is presented (Android hands the
+chooser to the system; Windows completes when the flyout asks for the data).
+Linux has no system share sheet: the text is copied to the clipboard, the
+subject is ignored, and the call completes immediately. A clipboard manager is
+needed for the text to outlive the application. The plugin does not report whether
 the user completed a share or whether the destination delivered the content.
 This release shares text only; files and rich attachments are not included.
 

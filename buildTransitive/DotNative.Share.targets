@@ -10,4 +10,12 @@
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Mac/*.swift" />
     <DotNativePluginEntry Include="SharePlugin" />
   </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Windows/*.cpp" />
+    <DotNativePluginEntry Include="SharePlugin" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-')) and '$(RuntimeIdentifier)' != 'linux-bionic-arm64'">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Linux/*.cpp" />
+    <DotNativePluginEntry Include="SharePlugin" />
+  </ItemGroup>
 </Project>
