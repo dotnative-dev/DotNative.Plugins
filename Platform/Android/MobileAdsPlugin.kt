@@ -15,114 +15,123 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 
-class MobileAdsPlugin(private val activity: Activity) {
+/**
+ * Implements the generated [AdsApi] (Contracts.g.kt, generated from AdsContracts.cs). Requests
+ * arrive on the main looper and the Google SDK calls back on it.
+ */
+class MobileAdsPlugin(private val activity: Activity) : AdsApi {
     private var appOpen: AppOpenAd? = null
     private var banner: AdView? = null
 
     init {
         PlacementAdsPlugin(activity)
-        val channel = NativeChannels.channel("dotnative.ads")
-        channel.handle("initialize") { args, reply ->
-            val expected = (args as? Map<*, *>)?.get("applicationId") as? String
-            if (expected != null) {
-                @Suppress("DEPRECATION")
-                val actual =
-                    activity.packageManager
-                        .getApplicationInfo(activity.packageName, PackageManager.GET_META_DATA)
-                        .metaData
-                        ?.getString("com.google.android.gms.ads.APPLICATION_ID")
-                if (actual != expected) {
-                    reply.failure(
+        AdsApiChannel.register(this)
+    }
+
+    override fun initialize(applicationId: String?, result: NativeResult<Unit>) {
+        if (applicationId != null) {
+            @Suppress("DEPRECATION")
+            val actual =
+                activity.packageManager
+                    .getApplicationInfo(activity.packageName, PackageManager.GET_META_DATA)
+                    .metaData
+                    ?.getString("com.google.android.gms.ads.APPLICATION_ID")
+            if (actual != applicationId) {
+                result.failure(
+                    NativeChannelException(
                         "configuration_mismatch",
                         "AddAdMobAds application ID does not match AndroidManifest.xml",
                     )
-                    return@handle
+                )
+                return
+            }
+        }
+        MobileAds.initialize(activity) { activity.runOnUiThread { result.success(Unit) } }
+    }
+
+    override fun loadAppOpen(adUnitId: String, result: NativeResult<Unit>) {
+        if (adUnitId.isBlank()) {
+            result.failure(NativeChannelException("invalid_argument", "An ad unit id is required"))
+            return
+        }
+        AppOpenAd.load(
+            activity,
+            adUnitId,
+            AdRequest.Builder().build(),
+            object : AppOpenAd.AppOpenAdLoadCallback() {
+                override fun onAdLoaded(ad: AppOpenAd) {
+                    appOpen = ad
+                    activity.runOnUiThread { result.success(Unit) }
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    activity.runOnUiThread {
+                        result.failure(NativeChannelException("ad_failed", error.message))
+                    }
+                }
+            },
+        )
+    }
+
+    override fun showAppOpen(result: NativeResult<Unit>) {
+        val ad = appOpen
+        if (ad == null) {
+            result.failure(NativeChannelException("unavailable", "No app-open ad is loaded"))
+            return
+        }
+        appOpen = null
+        ad.fullScreenContentCallback =
+            object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    result.success(Unit)
+                }
+
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    result.failure(NativeChannelException("ad_failed", error.message))
                 }
             }
-            MobileAds.initialize(activity) { activity.runOnUiThread { reply.success() } }
+        ad.show(activity)
+    }
+
+    override fun showBanner(adUnitId: String, result: NativeResult<Unit>) {
+        if (adUnitId.isBlank()) {
+            result.failure(NativeChannelException("invalid_argument", "An ad unit id is required"))
+            return
         }
-        channel.handle("loadAppOpen") { args, reply ->
-            val adUnitId = (args as? Map<*, *>)?.get("adUnitId") as? String
-            if (adUnitId.isNullOrBlank()) {
-                reply.failure("invalid_argument", "An ad unit id is required")
-                return@handle
-            }
-            AppOpenAd.load(
-                activity,
-                adUnitId,
-                AdRequest.Builder().build(),
-                object : AppOpenAd.AppOpenAdLoadCallback() {
-                    override fun onAdLoaded(ad: AppOpenAd) {
-                        appOpen = ad
-                        activity.runOnUiThread { reply.success() }
+        activity.runOnUiThread {
+            removeBanner()
+            val view = AdView(activity)
+            view.adUnitId = adUnitId
+            view.setAdSize(AdSize.LARGE_BANNER)
+            val content = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content)
+            content.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                ),
+            )
+            view.adListener =
+                object : AdListener() {
+                    override fun onAdLoaded() {
+                        result.success(Unit)
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
-                        activity.runOnUiThread { reply.failure("ad_failed", error.message) }
-                    }
-                },
-            )
-        }
-        channel.handle("showAppOpen") { _, reply ->
-            val ad = appOpen
-            if (ad == null) {
-                reply.failure("unavailable", "No app-open ad is loaded")
-                return@handle
-            }
-            appOpen = null
-            ad.fullScreenContentCallback =
-                object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() {
-                        reply.success()
-                    }
-
-                    override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                        reply.failure("ad_failed", error.message)
+                        removeBanner()
+                        result.failure(NativeChannelException("ad_failed", error.message))
                     }
                 }
-            ad.show(activity)
+            banner = view
+            view.loadAd(AdRequest.Builder().build())
         }
-        channel.handle("showBanner") { args, reply ->
-            val adUnitId = (args as? Map<*, *>)?.get("adUnitId") as? String
-            if (adUnitId.isNullOrBlank()) {
-                reply.failure("invalid_argument", "An ad unit id is required")
-                return@handle
-            }
-            activity.runOnUiThread {
-                removeBanner()
-                val view = AdView(activity)
-                view.adUnitId = adUnitId
-                view.setAdSize(AdSize.LARGE_BANNER)
-                val content =
-                    activity.window.decorView.findViewById<ViewGroup>(android.R.id.content)
-                content.addView(
-                    view,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                    ),
-                )
-                view.adListener =
-                    object : AdListener() {
-                        override fun onAdLoaded() {
-                            reply.success()
-                        }
+    }
 
-                        override fun onAdFailedToLoad(error: LoadAdError) {
-                            removeBanner()
-                            reply.failure("ad_failed", error.message)
-                        }
-                    }
-                banner = view
-                view.loadAd(AdRequest.Builder().build())
-            }
-        }
-        channel.handle("hideBanner") { _, reply ->
-            activity.runOnUiThread {
-                removeBanner()
-                reply.success()
-            }
+    override fun hideBanner(result: NativeResult<Unit>) {
+        activity.runOnUiThread {
+            removeBanner()
+            result.success(Unit)
         }
     }
 

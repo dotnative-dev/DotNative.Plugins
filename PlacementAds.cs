@@ -59,23 +59,23 @@ public static class PlacementAdsServices
     }
 }
 
-public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationTarget target)
-    : IPlacementMobileAds,
-        IAdConsent
+public sealed class PlacementMobileAds : IPlacementMobileAds, IAdConsent
 {
-    private MethodChannel Channel => channels.Get("dotnative.ads.placements");
+    private readonly IAdsPlacementsApi api;
+    private readonly PresentationTarget target;
 
-    private Task<object?> Call(
-        string method,
-        Dictionary<string, object?>? args,
-        CancellationToken token
-    )
+    public PlacementMobileAds(IPlatformChannels channels, PresentationTarget target)
+        : this(new AdsPlacementsApiClient(channels), target) { }
+
+    internal PlacementMobileAds(IAdsPlacementsApi api, PresentationTarget target) =>
+        (this.api, this.target) = (api, target);
+
+    private void RequireMobile()
     {
         if (target.Platform is not (NativePlatform.Android or NativePlatform.IOS))
             throw new PlatformNotSupportedException(
                 "Google Mobile Ads placements require Android or iOS."
             );
-        return Channel.InvokeAsync(method, args, token);
     }
 
     public Task ConfigureAsync(
@@ -92,40 +92,37 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
             )
         )
             throw new ArgumentException("Invalid test device identifiers.");
-        return Call(
-            "configure",
-            new()
-            {
-                ["testDevices"] = ids.Cast<object?>().ToArray(),
-                ["underAge"] = configuration.TagForUnderAgeOfConsent,
-            },
-            cancellationToken
-        );
+        RequireMobile();
+        return api.ConfigureAsync(ids, configuration.TagForUnderAgeOfConsent, cancellationToken);
     }
 
-    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
-        Call("initialize", null, cancellationToken);
-
-    public Task<AdConsentStatus> GatherAsync(CancellationToken cancellationToken = default) =>
-        Status("gatherConsent", cancellationToken);
-
-    public Task<AdConsentStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        Status("consentStatus", cancellationToken);
-
-    public Task<AdConsentStatus> ShowPrivacyOptionsAsync(
-        CancellationToken cancellationToken = default
-    ) => Status("privacyOptions", cancellationToken);
-
-    private async Task<AdConsentStatus> Status(string method, CancellationToken token)
+    public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        var value = await Call(method, null, token);
-        if (
-            value is not IReadOnlyDictionary<string, object?> fields
-            || fields.GetValueOrDefault("canRequestAds") is not bool can
-            || fields.GetValueOrDefault("privacyOptionsRequired") is not bool privacy
-        )
-            throw new InvalidDataException("Invalid consent response.");
-        return new(can, privacy);
+        RequireMobile();
+        return api.InitializeAsync(cancellationToken);
+    }
+
+    // Async on purpose: an unsupported platform is a faulted task, as it always was.
+    public async Task<AdConsentStatus> GatherAsync(CancellationToken cancellationToken = default)
+    {
+        RequireMobile();
+        return await api.GatherConsentAsync(cancellationToken);
+    }
+
+    public async Task<AdConsentStatus> GetStatusAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        RequireMobile();
+        return await api.ConsentStatusAsync(cancellationToken);
+    }
+
+    public async Task<AdConsentStatus> ShowPrivacyOptionsAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        RequireMobile();
+        return await api.PrivacyOptionsAsync(cancellationToken);
     }
 
     public async Task<IBannerAd> LoadBannerAsync(
@@ -134,24 +131,25 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
     )
     {
         ValidateUnit(adUnitId);
+        RequireMobile();
         var id = Guid.NewGuid().ToString("N");
-        var value = await Call(
-            "loadBanner",
-            new() { ["id"] = id, ["adUnitId"] = adUnitId },
-            cancellationToken
-        );
-        if (value is not long and not int)
+        long rawSlot;
+        try
         {
-            await Call("dispose", new() { ["id"] = id }, default);
+            rawSlot = await api.LoadBannerAsync(id, adUnitId, cancellationToken);
+        }
+        catch (NativeChannelException error) when (error.Code == "invalid_data")
+        {
+            // The native side created the banner but its reply is not a slot: release it.
+            await api.DisposeAdAsync(id);
             throw new InvalidDataException("Invalid banner slot.");
         }
-        var rawSlot = Convert.ToInt64(value);
         if (rawSlot is < 0 or >= 16)
         {
-            await Call("dispose", new() { ["id"] = id }, default);
+            await api.DisposeAdAsync(id);
             throw new InvalidDataException("Invalid banner slot.");
         }
-        var banner = new Banner(Channel, id, (int)rawSlot);
+        var banner = new Banner(api, id, (int)rawSlot);
         if (cancellationToken.IsCancellationRequested)
         {
             await banner.DisposeAsync();
@@ -166,13 +164,10 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
     )
     {
         ValidateUnit(adUnitId);
+        RequireMobile();
         var id = Guid.NewGuid().ToString("N");
-        await Call(
-            "loadAppOpen",
-            new() { ["id"] = id, ["adUnitId"] = adUnitId },
-            cancellationToken
-        );
-        var ad = new AppOpen(Channel, id);
+        await api.LoadAppOpenAsync(id, adUnitId, cancellationToken);
+        var ad = new AppOpen(api, id);
         if (cancellationToken.IsCancellationRequested)
         {
             await ad.DisposeAsync();
@@ -193,25 +188,24 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
             throw new ArgumentException("A valid AdMob ad unit ID is required.");
     }
 
-    private abstract class Lease(MethodChannel channel, string id) : IAsyncDisposable
+    private abstract class Lease(IAdsPlacementsApi api, string id) : IAsyncDisposable
     {
+        protected IAdsPlacementsApi Api { get; } = api;
+        protected string Id { get; } = id;
         protected bool Disposed { get; private set; }
         private Task? disposal;
-
-        protected Task<object?> Call(string method, CancellationToken token) =>
-            channel.InvokeAsync(method, new Dictionary<string, object?> { ["id"] = id }, token);
 
         public ValueTask DisposeAsync()
         {
             Disposed = true;
             if (disposal is null || disposal.IsFaulted || disposal.IsCanceled)
-                disposal = Call("dispose", default);
+                disposal = Api.DisposeAdAsync(Id);
             return new(disposal);
         }
     }
 
-    private sealed class Banner(MethodChannel channel, string id, int slot)
-        : Lease(channel, id),
+    private sealed class Banner(IAdsPlacementsApi api, string id, int slot)
+        : Lease(api, id),
             IBannerAd
     {
         public Element View
@@ -224,7 +218,7 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
         }
     }
 
-    private sealed class AppOpen(MethodChannel channel, string id) : Lease(channel, id), IAppOpenAd
+    private sealed class AppOpen(IAdsPlacementsApi api, string id) : Lease(api, id), IAppOpenAd
     {
         private int shown;
         public DateTimeOffset LoadedAt { get; } = DateTimeOffset.UtcNow;
@@ -242,7 +236,7 @@ public sealed class PlacementMobileAds(IPlatformChannels channels, PresentationT
                 throw new InvalidOperationException("An app-open ad can only be shown once.");
             try
             {
-                await Call("showAppOpen", cancellationToken);
+                await Api.ShowAppOpenAsync(Id, cancellationToken);
             }
             finally
             {

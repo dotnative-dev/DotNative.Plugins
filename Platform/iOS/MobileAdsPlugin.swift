@@ -1,7 +1,9 @@
 import GoogleMobileAds
 import UIKit
 
-@MainActor final class MobileAdsPlugin {
+/// Implements the generated `AdsApi` (see Contracts.g.swift, generated from AdsContracts.cs).
+/// Requests run on the main actor; the Google SDK calls back on the main thread.
+@MainActor final class MobileAdsPlugin: AdsApi {
     private static var instance: MobileAdsPlugin?
     private var appOpen: AppOpenAd?
     private var banner: BannerView?
@@ -14,62 +16,69 @@ import UIKit
 
     private init() {
         PlacementAdsPlugin.register()
-        let channel = NativeChannels.channel("dotnative.ads")
-        channel.handle("initialize") { arguments, reply in
-            if let expected = arguments.fields["applicationId"]?.string,
-                Bundle.main.object(forInfoDictionaryKey: "GADApplicationIdentifier") as? String
-                    != expected
-            {
-                reply.failure(
-                    "configuration_mismatch", "AddAdMobAds application ID does not match Info.plist"
-                )
-                return
-            }
-            MobileAds.shared.start { _ in Task { @MainActor in reply.success() } }
+        AdsApiChannel.register(self)
+    }
+
+    func initialize(applicationId: String?) async throws {
+        if let expected = applicationId,
+            Bundle.main.object(forInfoDictionaryKey: "GADApplicationIdentifier") as? String
+                != expected
+        {
+            throw ChannelFailure(
+                "configuration_mismatch", "AddAdMobAds application ID does not match Info.plist")
         }
-        channel.handle("loadAppOpen") { [weak self] arguments, reply in
-            guard let adUnitId = arguments.fields["adUnitId"]?.string, !adUnitId.isEmpty else {
-                reply.failure("invalid_argument", "An ad unit id is required")
-                return
-            }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            MobileAds.shared.start { _ in continuation.resume() }
+        }
+    }
+
+    func loadAppOpen(adUnitId: String) async throws {
+        guard !adUnitId.isEmpty else {
+            throw ChannelFailure("invalid_argument", "An ad unit id is required")
+        }
+        let ad: AppOpenAd = try await withCheckedThrowingContinuation { continuation in
             AppOpenAd.load(with: adUnitId, request: Request()) { ad, error in
-                Task { @MainActor in
-                    if let ad {
-                        self?.appOpen = ad
-                        reply.success()
-                    } else {
-                        reply.failure(
-                            "ad_failed", error?.localizedDescription ?? "The ad did not load")
-                    }
+                if let ad {
+                    continuation.resume(returning: ad)
+                } else {
+                    continuation.resume(
+                        throwing: ChannelFailure(
+                            "ad_failed", error?.localizedDescription ?? "The ad did not load"))
                 }
             }
         }
-        channel.handle("showAppOpen") { [weak self] _, reply in
-            guard let self, let ad = self.appOpen,
-                let controller = NativeChannels.presenter?.view.window?.rootViewController
-            else {
-                reply.failure("unavailable", "No app-open ad is loaded")
-                return
-            }
-            self.appOpen = nil
-            let screen = AdsFullScreen(reply)
-            self.fullScreen = screen
+        appOpen = ad
+    }
+
+    func showAppOpen() async throws {
+        guard let ad = appOpen,
+            let controller = NativeChannels.presenter?.view.window?.rootViewController
+        else {
+            throw ChannelFailure("unavailable", "No app-open ad is loaded")
+        }
+        appOpen = nil
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+            let screen = AdsFullScreen(continuation)
+            fullScreen = screen
             ad.fullScreenContentDelegate = screen
             ad.present(from: controller)
         }
-        channel.handle("showBanner") { [weak self] arguments, reply in
-            guard let self, let adUnitId = arguments.fields["adUnitId"]?.string, !adUnitId.isEmpty,
-                let window = NativeChannels.presenter?.view.window,
-                let controller = window.rootViewController
-            else {
-                reply.failure("invalid_argument", "An ad unit id and a window are required")
-                return
-            }
-            self.removeBanner()
-            let view = BannerView(adSize: AdSizeLargeBanner)
-            view.adUnitID = adUnitId
-            view.rootViewController = controller
-            let bannerDelegate = AdsBanner(reply) { [weak self] in self?.removeBanner() }
+    }
+
+    func showBanner(adUnitId: String) async throws {
+        guard !adUnitId.isEmpty, let window = NativeChannels.presenter?.view.window,
+            let controller = window.rootViewController
+        else {
+            throw ChannelFailure("invalid_argument", "An ad unit id and a window are required")
+        }
+        removeBanner()
+        let view = BannerView(adSize: AdSizeLargeBanner)
+        view.adUnitID = adUnitId
+        view.rootViewController = controller
+        try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<Void, Error>) in
+            let bannerDelegate = AdsBanner(continuation) { [weak self] in self?.removeBanner() }
             self.bannerDelegate = bannerDelegate
             view.delegate = bannerDelegate
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -81,10 +90,10 @@ import UIKit
             self.banner = view
             view.load(Request())
         }
-        channel.handle("hideBanner") { [weak self] _, reply in
-            self?.removeBanner()
-            reply.success()
-        }
+    }
+
+    func hideBanner() async throws {
+        removeBanner()
     }
 
     private func removeBanner() {
@@ -93,39 +102,55 @@ import UIKit
     }
 }
 
+/// Completes a call exactly once, from whichever SDK callback comes first.
+private final class OneShot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Error>?
+    init(_ continuation: CheckedContinuation<Void, Error>) { self.continuation = continuation }
+
+    func finish(_ error: Error?) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        if let error { pending?.resume(throwing: error) } else { pending?.resume() }
+    }
+}
+
 private final class AdsFullScreen: NSObject, FullScreenContentDelegate {
-    private let reply: PluginReply
-    init(_ reply: PluginReply) { self.reply = reply }
+    private let completion: OneShot
+    init(_ continuation: CheckedContinuation<Void, Error>) {
+        completion = OneShot(continuation)
+    }
 
     func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
-        Task { @MainActor in reply.success() }
+        completion.finish(nil)
     }
 
     func ad(
         _ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error
     ) {
-        let message = error.localizedDescription
-        Task { @MainActor in reply.failure("ad_failed", message) }
+        completion.finish(ChannelFailure("ad_failed", error.localizedDescription))
     }
 }
 
 private final class AdsBanner: NSObject, BannerViewDelegate {
-    private let reply: PluginReply
+    private let completion: OneShot
     private let failed: () -> Void
-    init(_ reply: PluginReply, failed: @escaping () -> Void) {
-        self.reply = reply
+    init(_ continuation: CheckedContinuation<Void, Error>, failed: @escaping () -> Void) {
+        completion = OneShot(continuation)
         self.failed = failed
     }
 
     func bannerViewDidReceiveAd(_ bannerView: BannerView) {
-        Task { @MainActor in reply.success() }
+        completion.finish(nil)
     }
 
     func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
         let message = error.localizedDescription
         Task { @MainActor in
             failed()
-            reply.failure("ad_failed", message)
+            completion.finish(ChannelFailure("ad_failed", message))
         }
     }
 }

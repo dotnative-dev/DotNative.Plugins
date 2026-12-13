@@ -15,7 +15,42 @@ private func registerAdsView(
     _ context: UnsafeMutableRawPointer?
 ) -> Int32
 
-@MainActor final class PlacementAdsPlugin {
+/// Completion of an operation that waits for the Google SDK. It resumes its continuation at
+/// most once: by the SDK callback, by `fail`, or by cancellation (`cancel`).
+@MainActor private final class Pending<T> {
+    private var continuation: CheckedContinuation<T, Error>?
+    private(set) var cancelled = false
+    func attach(_ continuation: CheckedContinuation<T, Error>) {
+        if cancelled {
+            continuation.resume(throwing: CancellationError())
+        } else {
+            self.continuation = continuation
+        }
+    }
+    func succeed(_ value: T) {
+        guard let continuation else { return }
+        self.continuation = nil
+        continuation.resume(returning: value)
+    }
+    func fail(_ error: Error) {
+        guard let continuation else { return }
+        self.continuation = nil
+        continuation.resume(throwing: error)
+    }
+    /// The caller cancelled: nobody receives the result any more.
+    func cancel() {
+        cancelled = true
+        fail(CancellationError())
+    }
+}
+
+@MainActor private protocol FailablePending: AnyObject { func fail(_ error: Error) }
+extension Pending: FailablePending {}
+
+/// Implements the generated `AdsPlacementsApi` (see Contracts.g.swift, generated from
+/// AdsContracts.cs). Requests and SDK callbacks run on the main actor. The banner platform views
+/// (`dotnative.ads.banner.N`) are registered by hand below: they are not part of the contract.
+@MainActor final class PlacementAdsPlugin: AdsPlacementsApi {
     fileprivate static var instance: PlacementAdsPlugin?
     @MainActor private final class Entry {
         let id: String
@@ -25,9 +60,9 @@ private func registerAdsView(
         var bannerDelegate: PlacementBannerDelegate?
         var fullscreenDelegate: PlacementFullScreenDelegate?
         var showing = false
-        var loadReply: PluginReply?
-        var showReply: PluginReply?
-        var disposals: [PluginReply] = []
+        var loadReply: FailablePending?
+        var showReply: Pending<Void>?
+        var disposals: [Pending<Void>] = []
         init(_ id: String, slot: Int = -1) {
             self.id = id
             self.slot = slot
@@ -76,204 +111,7 @@ private func registerAdsView(
             }
             if status != 0 { registered = false }
         }
-        let channel = NativeChannels.channel("dotnative.ads.placements")
-        channel.handle("configure") { [weak self] args, reply in
-            guard let self, self.registered else {
-                reply.failure("unavailable", "Banner native slots unavailable")
-                return
-            }
-            guard self.entries.isEmpty, !self.consentBusy else {
-                reply.failure("busy", "Configure before loading ads")
-                return
-            }
-            var devices: [String] = []
-            if case .list(let values) = args.fields["testDevices"] {
-                devices = values.compactMap { $0.string }
-            }
-            if case .bool(let underAge) = args.fields["underAge"] { self.underAge = underAge }
-            MobileAds.shared.requestConfiguration.testDeviceIdentifiers = devices
-            MobileAds.shared.requestConfiguration.tagForUnderAgeOfConsent =
-                self.underAge ? true : nil
-            self.configured = true
-            reply.success()
-        }
-        channel.handle("consentStatus") { [weak self] _, reply in self?.status(reply) }
-        channel.handle("gatherConsent") { [weak self] _, reply in
-            guard let self, self.configured, !self.consentBusy,
-                let presenter = NativeChannels.presenter
-            else {
-                reply.failure("busy", "Configure first; consent requires an exclusive presenter")
-                return
-            }
-            self.consentBusy = true
-            var cancelled = false
-            reply.onCancel = { cancelled = true }
-            let parameters = RequestParameters()
-            parameters.isTaggedForUnderAgeOfConsent = self.underAge
-            ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) {
-                [weak self] error in
-                Task { @MainActor in
-                    guard let self else { return }
-                    if let error {
-                        self.consentBusy = false
-                        if !cancelled {
-                            reply.failure("consent_failed", error.localizedDescription)
-                        }
-                        return
-                    }
-                    self.consentUpdated = true
-                    if cancelled {
-                        self.consentBusy = false
-                        return
-                    }
-                    ConsentForm.loadAndPresentIfRequired(from: presenter) { error in
-                        Task { @MainActor in
-                            self.consentBusy = false
-                            if !cancelled {
-                                if let error {
-                                    reply.failure("consent_failed", error.localizedDescription)
-                                } else {
-                                    self.status(reply)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        channel.handle("privacyOptions") { [weak self] _, reply in
-            guard let self, self.consentUpdated, !self.consentBusy,
-                let presenter = NativeChannels.presenter
-            else {
-                reply.failure("busy", "Gather consent first")
-                return
-            }
-            guard ConsentInformation.shared.privacyOptionsRequirementStatus == .required else {
-                self.status(reply)
-                return
-            }
-            self.consentBusy = true
-            var cancelled = false
-            reply.onCancel = { cancelled = true }
-            ConsentForm.presentPrivacyOptionsForm(from: presenter) { error in
-                Task { @MainActor in
-                    self.consentBusy = false
-                    if !cancelled {
-                        if let error {
-                            reply.failure("consent_failed", error.localizedDescription)
-                        } else {
-                            self.status(reply)
-                        }
-                    }
-                }
-            }
-        }
-        channel.handle("initialize") { [weak self] _, reply in
-            guard let self, self.allowed(reply) else { return }
-            MobileAds.shared.start { _ in
-                Task { @MainActor in
-                    self.initialized = true
-                    reply.success()
-                }
-            }
-        }
-        channel.handle("loadBanner") { [weak self] args, reply in
-            guard let self, self.ready(reply), let (id, unit) = self.identifiers(args, reply)
-            else { return }
-            guard let slot = self.slots.firstIndex(where: { $0 == nil }),
-                let presenter = NativeChannels.presenter
-            else {
-                reply.failure("capacity", "At most 16 live banners; a presenter is required")
-                return
-            }
-            let entry = Entry(id, slot: slot)
-            self.entries[id] = entry
-            self.slots[slot] = entry
-            entry.loadReply = reply
-            let banner = BannerView(adSize: AdSizeLargeBanner)
-            entry.banner = banner
-            banner.adUnitID = unit
-            banner.rootViewController = presenter
-            let listener = PlacementBannerDelegate { [weak self, weak entry] error in
-                guard let self, let entry, self.entries[id] === entry, let load = entry.loadReply
-                else { return }
-                entry.loadReply = nil
-                if let error {
-                    self.remove(entry)
-                    load.failure("ad_failed", error.localizedDescription)
-                } else {
-                    load.success(.integer(Int64(slot)))
-                }
-            }
-            entry.bannerDelegate = listener
-            banner.delegate = listener
-            reply.onCancel = { [weak self, weak entry] in if let entry { self?.remove(entry) } }
-            banner.load(Request())
-        }
-        channel.handle("loadAppOpen") { [weak self] args, reply in
-            guard let self, self.ready(reply), let (id, unit) = self.identifiers(args, reply)
-            else { return }
-            guard self.entries.values.filter({ $0.slot < 0 }).count < 4 else {
-                reply.failure("capacity", "At most four cached app-open ads")
-                return
-            }
-            let entry = Entry(id)
-            self.entries[id] = entry
-            entry.loadReply = reply
-            reply.onCancel = { [weak self, weak entry] in if let entry { self?.remove(entry) } }
-            AppOpenAd.load(with: unit, request: Request()) { [weak self, weak entry] ad, error in
-                Task { @MainActor in
-                    guard let self, let entry, self.entries[id] === entry else { return }
-                    entry.loadReply = nil
-                    if let ad {
-                        entry.appOpen = ad
-                        reply.success()
-                    } else {
-                        self.remove(entry)
-                        reply.failure("ad_failed", error?.localizedDescription ?? "Ad load failed")
-                    }
-                }
-            }
-        }
-        channel.handle("showAppOpen") { [weak self] args, reply in
-            guard let self, self.ready(reply) else { return }
-            guard let id = args.fields["id"]?.string, let entry = self.entries[id],
-                let ad = entry.appOpen,
-                !self.entries.values.contains(where: { $0.showing }),
-                let presenter = NativeChannels.presenter
-            else {
-                reply.failure("unavailable", "No eligible app-open ad")
-                return
-            }
-            entry.showing = true
-            entry.showReply = reply
-            reply.onCancel = { [weak entry] in entry?.showReply = nil }
-            let listener = PlacementFullScreenDelegate { [weak self, weak entry] error in
-                guard let self, let entry else { return }
-                entry.showing = false
-                if let error {
-                    entry.showReply?.failure("ad_failed", error.localizedDescription)
-                } else {
-                    entry.showReply?.success()
-                }
-                self.remove(entry)
-            }
-            entry.fullscreenDelegate = listener
-            ad.fullScreenContentDelegate = listener
-            ad.present(from: presenter)
-        }
-        channel.handle("dispose") { [weak self] args, reply in
-            guard let self, let id = args.fields["id"]?.string, let entry = self.entries[id] else {
-                reply.success()
-                return
-            }
-            if entry.showing {
-                entry.disposals.append(reply)
-            } else {
-                self.remove(entry)
-                reply.success()
-            }
-        }
+        AdsPlacementsApiChannel.register(self)
         backgroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -283,43 +121,275 @@ private func registerAdsView(
             }
         }
     }
-    private func status(_ reply: PluginReply) {
-        reply.success(
-            .map([
-                "canRequestAds": .bool(consentUpdated && ConsentInformation.shared.canRequestAds),
-                "privacyOptionsRequired": .bool(
-                    ConsentInformation.shared.privacyOptionsRequirementStatus == .required),
-            ]))
+
+    func configure(testDevices: [String], underAge: Bool) async throws {
+        guard registered else {
+            throw ChannelFailure("unavailable", "Banner native slots unavailable")
+        }
+        guard entries.isEmpty, !consentBusy else {
+            throw ChannelFailure("busy", "Configure before loading ads")
+        }
+        self.underAge = underAge
+        MobileAds.shared.requestConfiguration.testDeviceIdentifiers = testDevices
+        MobileAds.shared.requestConfiguration.tagForUnderAgeOfConsent =
+            self.underAge ? true : nil
+        configured = true
     }
-    private func allowed(_ reply: PluginReply) -> Bool {
+
+    func consentStatus() async throws -> AdConsentStatus { status() }
+
+    func gatherConsent() async throws -> AdConsentStatus {
+        guard configured, !consentBusy, let presenter = NativeChannels.presenter else {
+            throw ChannelFailure(
+                "busy", "Configure first; consent requires an exclusive presenter")
+        }
+        consentBusy = true
+        let flow = Pending<AdConsentStatus>()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                flow.attach(continuation)
+                let parameters = RequestParameters()
+                parameters.isTaggedForUnderAgeOfConsent = self.underAge
+                ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) {
+                    [weak self] error in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        if let error {
+                            self.consentBusy = false
+                            if !flow.cancelled {
+                                flow.fail(
+                                    ChannelFailure("consent_failed", error.localizedDescription))
+                            }
+                            return
+                        }
+                        self.consentUpdated = true
+                        if flow.cancelled {
+                            self.consentBusy = false
+                            return
+                        }
+                        ConsentForm.loadAndPresentIfRequired(from: presenter) { error in
+                            Task { @MainActor in
+                                self.consentBusy = false
+                                if !flow.cancelled {
+                                    if let error {
+                                        flow.fail(
+                                            ChannelFailure(
+                                                "consent_failed", error.localizedDescription))
+                                    } else {
+                                        flow.succeed(self.status())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in flow.cancel() }
+        }
+    }
+
+    func privacyOptions() async throws -> AdConsentStatus {
+        guard consentUpdated, !consentBusy, let presenter = NativeChannels.presenter else {
+            throw ChannelFailure("busy", "Gather consent first")
+        }
+        guard ConsentInformation.shared.privacyOptionsRequirementStatus == .required else {
+            return status()
+        }
+        consentBusy = true
+        let flow = Pending<AdConsentStatus>()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                flow.attach(continuation)
+                ConsentForm.presentPrivacyOptionsForm(from: presenter) { error in
+                    Task { @MainActor in
+                        self.consentBusy = false
+                        if !flow.cancelled {
+                            if let error {
+                                flow.fail(
+                                    ChannelFailure("consent_failed", error.localizedDescription))
+                            } else {
+                                flow.succeed(self.status())
+                            }
+                        }
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in flow.cancel() }
+        }
+    }
+
+    func initialize() async throws {
+        try allowed()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            MobileAds.shared.start { _ in continuation.resume() }
+        }
+        initialized = true
+    }
+
+    func loadBanner(id: String, adUnitId: String) async throws -> Int64 {
+        try ready()
+        try identifiers(id, adUnitId)
+        guard let slot = slots.firstIndex(where: { $0 == nil }),
+            let presenter = NativeChannels.presenter
+        else {
+            throw ChannelFailure("capacity", "At most 16 live banners; a presenter is required")
+        }
+        // Cancelled before it started: nothing was created yet.
+        if Task.isCancelled { throw CancellationError() }
+        let entry = Entry(id, slot: slot)
+        entries[id] = entry
+        slots[slot] = entry
+        let load = Pending<Int64>()
+        entry.loadReply = load
+        let banner = BannerView(adSize: AdSizeLargeBanner)
+        entry.banner = banner
+        banner.adUnitID = adUnitId
+        banner.rootViewController = presenter
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                load.attach(continuation)
+                let listener = PlacementBannerDelegate { [weak self, weak entry] error in
+                    guard let self, let entry, self.entries[id] === entry, entry.loadReply != nil
+                    else { return }
+                    entry.loadReply = nil
+                    if let error {
+                        self.remove(entry)
+                        load.fail(ChannelFailure("ad_failed", error.localizedDescription))
+                    } else {
+                        load.succeed(Int64(slot))
+                    }
+                }
+                entry.bannerDelegate = listener
+                banner.delegate = listener
+                banner.load(Request())
+            }
+        } onCancel: {
+            Task { @MainActor [weak self, weak entry] in
+                if let entry { self?.remove(entry) }
+            }
+        }
+    }
+
+    func loadAppOpen(id: String, adUnitId: String) async throws {
+        try ready()
+        try identifiers(id, adUnitId)
+        guard entries.values.filter({ $0.slot < 0 }).count < 4 else {
+            throw ChannelFailure("capacity", "At most four cached app-open ads")
+        }
+        if Task.isCancelled { throw CancellationError() }
+        let entry = Entry(id)
+        entries[id] = entry
+        let load = Pending<Void>()
+        entry.loadReply = load
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                load.attach(continuation)
+                AppOpenAd.load(with: adUnitId, request: Request()) {
+                    [weak self, weak entry] ad, error in
+                    Task { @MainActor in
+                        guard let self, let entry, self.entries[id] === entry else { return }
+                        entry.loadReply = nil
+                        if let ad {
+                            entry.appOpen = ad
+                            load.succeed(())
+                        } else {
+                            self.remove(entry)
+                            load.fail(
+                                ChannelFailure(
+                                    "ad_failed", error?.localizedDescription ?? "Ad load failed"))
+                        }
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self, weak entry] in
+                if let entry { self?.remove(entry) }
+            }
+        }
+    }
+
+    func showAppOpen(id: String) async throws {
+        try ready()
+        guard let entry = entries[id], let ad = entry.appOpen,
+            !entries.values.contains(where: { $0.showing }),
+            let presenter = NativeChannels.presenter
+        else {
+            throw ChannelFailure("unavailable", "No eligible app-open ad")
+        }
+        entry.showing = true
+        let show = Pending<Void>()
+        entry.showReply = show
+        // Google owns the full-screen UI: cancellation suppresses the late completion, disposal
+        // waits for dismissal.
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                show.attach(continuation)
+                let listener = PlacementFullScreenDelegate { [weak self, weak entry] error in
+                    guard let self, let entry else { return }
+                    entry.showing = false
+                    if let error {
+                        entry.showReply?.fail(
+                            ChannelFailure("ad_failed", error.localizedDescription))
+                    } else {
+                        entry.showReply?.succeed(())
+                    }
+                    self.remove(entry)
+                }
+                entry.fullscreenDelegate = listener
+                ad.fullScreenContentDelegate = listener
+                ad.present(from: presenter)
+            }
+        } onCancel: {
+            Task { @MainActor in show.cancel() }
+        }
+    }
+
+    func dispose(id: String) async throws {
+        guard let entry = entries[id] else { return }
+        if entry.showing {
+            // Wait for the SDK to dismiss the full-screen ad.
+            let disposal = Pending<Void>()
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                disposal.attach(continuation)
+                entry.disposals.append(disposal)
+            }
+        } else {
+            remove(entry)
+        }
+    }
+
+    private func status() -> AdConsentStatus {
+        AdConsentStatus(
+            canRequestAds: consentUpdated && ConsentInformation.shared.canRequestAds,
+            privacyOptionsRequired: ConsentInformation.shared.privacyOptionsRequirementStatus
+                == .required)
+    }
+    private func allowed() throws {
         guard configured, consentUpdated, !consentBusy, ConsentInformation.shared.canRequestAds
         else {
-            reply.failure("consent_required", "Gather consent before requesting ads")
-            return false
+            throw ChannelFailure("consent_required", "Gather consent before requesting ads")
         }
-        return true
     }
-    private func identifiers(_ args: PluginValue, _ reply: PluginReply) -> (String, String)? {
-        guard let id = args.fields["id"]?.string, !id.isEmpty, id.count <= 64, entries[id] == nil,
-            let unit = args.fields["adUnitId"]?.string, !unit.isEmpty
-        else {
-            reply.failure("invalid_argument", "Unique id and ad unit required")
-            return nil
+    private func identifiers(_ id: String, _ unit: String) throws {
+        guard !id.isEmpty, id.count <= 64, entries[id] == nil, !unit.isEmpty else {
+            throw ChannelFailure("invalid_argument", "Unique id and ad unit required")
         }
-        return (id, unit)
     }
-    private func ready(_ reply: PluginReply) -> Bool {
-        guard allowed(reply) else { return false }
+    private func ready() throws {
+        try allowed()
         guard initialized else {
-            reply.failure("not_initialized", "Initialize after gathering consent")
-            return false
+            throw ChannelFailure("not_initialized", "Initialize after gathering consent")
         }
-        return true
     }
     private func remove(_ entry: Entry) {
         guard entries[entry.id] === entry else { return }
         entries.removeValue(forKey: entry.id)
-        entry.loadReply?.failure("cancelled", "Ad load disposed")
+        entry.loadReply?.fail(ChannelFailure("cancelled", "Ad load disposed"))
         entry.loadReply = nil
         entry.banner?.delegate = nil
         entry.banner?.removeFromSuperview()
@@ -327,9 +397,10 @@ private func registerAdsView(
         entry.bannerDelegate = nil
         entry.appOpen = nil
         entry.fullscreenDelegate = nil
+        entry.showReply?.fail(ChannelFailure("cancelled", "Ad disposed"))
         entry.showReply = nil
         if entry.slot >= 0 { slots[entry.slot] = nil }
-        entry.disposals.forEach { $0.success() }
+        entry.disposals.forEach { $0.succeed(()) }
         entry.disposals.removeAll()
     }
 }

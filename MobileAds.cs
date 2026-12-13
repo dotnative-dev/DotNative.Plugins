@@ -99,24 +99,26 @@ public static class MobileAdsServices
 // Implementation
 // ─────────────────────────────────────────────────────────────
 
-internal sealed class MobileAdsService(
-    IPlatformChannels channels,
-    PresentationTarget target,
-    Func<AdMobAdsOptions>? configuration = null
-) : IAdMobAds
+internal sealed class MobileAdsService : IAdMobAds
 {
-    private const string ChannelName = "dotnative.ads";
+    private readonly IAdsApi api;
+    private readonly PresentationTarget target;
+    private readonly Func<AdMobAdsOptions>? configuration;
+
+    public MobileAdsService(
+        IPlatformChannels channels,
+        PresentationTarget target,
+        Func<AdMobAdsOptions>? configuration = null
+    )
+        : this(new AdsApiClient(channels), target, configuration) { }
+
+    internal MobileAdsService(
+        IAdsApi api,
+        PresentationTarget target,
+        Func<AdMobAdsOptions>? configuration = null
+    ) => (this.api, this.target, this.configuration) = (api, target, configuration);
 
     private bool IsMobile => target.Platform is NativePlatform.IOS or NativePlatform.Android;
-
-    private Task<object?> InvokeAsync(
-        string method,
-        Dictionary<string, object?>? arguments = null,
-        CancellationToken cancellationToken = default
-    )
-    {
-        return channels.Get(ChannelName).InvokeAsync(method, arguments, cancellationToken);
-    }
 
     public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -127,13 +129,7 @@ internal sealed class MobileAdsService(
         if (configuration is not null)
             MobileAdsServices.ValidateOptions(options!);
 
-        return InvokeAsync(
-            "initialize",
-            options?.ApplicationId is null
-                ? null
-                : new() { ["applicationId"] = options.ApplicationId },
-            cancellationToken
-        );
+        return api.InitializeAsync(options?.ApplicationId, cancellationToken);
     }
 
     public Task LoadAppOpenAsync(string adUnitId, CancellationToken cancellationToken = default)
@@ -141,31 +137,25 @@ internal sealed class MobileAdsService(
         ValidateUnit(adUnitId);
 
         return IsMobile
-            ? InvokeAsync("loadAppOpen", new() { ["adUnitId"] = adUnitId }, cancellationToken)
+            ? api.LoadAppOpenAsync(adUnitId, cancellationToken)
             : Task.CompletedTask;
     }
 
     public Task ShowAppOpenAsync(CancellationToken cancellationToken = default)
     {
-        return IsMobile
-            ? InvokeAsync("showAppOpen", cancellationToken: cancellationToken)
-            : Task.CompletedTask;
+        return IsMobile ? api.ShowAppOpenAsync(cancellationToken) : Task.CompletedTask;
     }
 
     public Task ShowBannerAsync(string adUnitId, CancellationToken cancellationToken = default)
     {
         ValidateUnit(adUnitId);
 
-        return IsMobile
-            ? InvokeAsync("showBanner", new() { ["adUnitId"] = adUnitId }, cancellationToken)
-            : Task.CompletedTask;
+        return IsMobile ? api.ShowBannerAsync(adUnitId, cancellationToken) : Task.CompletedTask;
     }
 
     public Task HideBannerAsync(CancellationToken cancellationToken = default)
     {
-        return IsMobile
-            ? InvokeAsync("hideBanner", cancellationToken: cancellationToken)
-            : Task.CompletedTask;
+        return IsMobile ? api.HideBannerAsync(cancellationToken) : Task.CompletedTask;
     }
 
     private static void ValidateUnit(string adUnitId)

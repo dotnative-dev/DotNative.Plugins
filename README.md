@@ -78,6 +78,16 @@ Android also resolves UMP 3.2.0. iOS links GoogleMobileAds 13.2.0 and UserMessag
 
 Only Google's [demo units](https://developers.google.com/admob/android/test-ads) or configured test devices may be used for verification. The included tests never request ads or generate clicks/impressions.
 
+### Typed channel contracts
+
+The service part (channels `dotnative.ads` and `dotnative.ads.placements`) is declared once in `AdsContracts.cs` (`IAdsApi`, `IAdsPlacementsApi`). `dotnative plugin generate` produces `Platform/iOS/Contracts.g.swift` and `Platform/Android/Contracts.g.kt` (protocol, codecs, registration) and `dotnative/contracts.lock`; the managed clients are generated at build time. The wire protocol is unchanged: same channel names and versions, method names and argument/result shapes, so an older native with this C# (and the reverse) keeps working. Every method is asynchronous (each waits for the Google SDK) and takes the caller's token where the public API does. Native errors keep their codes (`consent_required`, `not_initialized`, `ad_failed`, `configuration_mismatch`, ...) and surface as `NativeChannelException`, a `PluginException`.
+
+The banner platform views (`dotnative.ads.banner.N`) are not part of the contract; their factories stay hand-written in `PlacementAdsPlugin`.
+
+There is no desktop phase: the plugin has no Windows, Linux or macOS native sources (there is no desktop Google Mobile Ads SDK), so no desktop `Contracts.g.*` is generated and those targets skip the SDK as before.
+
+Building needs a DotNative checkout that contains the contract generator (`DotNativeSourceRoot`, default `../dotNative`); the pinned NuGet fallback (`DotNative` 0.1.0-preview.10) does not ship the generator yet and cannot compile this plugin until the next DotNative release. After editing `AdsContracts.cs` run `dotnative plugin generate --project .` (use `--check` in CI); the build fails with `DNCH100` when the lock is stale.
+
 ### Host compatibility and validation
 
 This preview requires the DotNative host's `PlatformView`, native view registry and `IApplicationInitializer` APIs. They exist in the FaliNamIgrac source host used for validation. The older standalone DotNative 0.1.0-preview.10 NuGet package lacks these APIs: a package-only build with that host is unsupported. Consume this release through DotNative's tagged source dependency mechanism with a compatible host until the host NuGet is updated. The GitHub nupkg asset is not a NuGet.org publication.
