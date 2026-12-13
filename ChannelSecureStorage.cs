@@ -2,27 +2,29 @@ using DotNative.Plugins;
 
 namespace DotNative.SecureStorage;
 
+/// <summary>Secure storage on iOS and Android, through the generated <see cref="ISecureStorageApi"/> client.</summary>
 internal sealed class ChannelSecureStorage : ISecureStorage
 {
-    private readonly MethodChannel channel;
+    private readonly ISecureStorageApi api;
     private readonly string? applicationId;
 
     public ChannelSecureStorage(IPlatformChannels channels, string? applicationId)
+        : this(new SecureStorageApiClient(channels), applicationId) { }
+
+    internal ChannelSecureStorage(ISecureStorageApi api, string? applicationId)
     {
+        this.api = api;
         this.applicationId = applicationId is null ? null : PlatformGuard.Namespace(applicationId);
-        channel = channels.Get("dotnative.secure-storage");
     }
 
-    public async Task<string?> ReadAsync(string key, CancellationToken cancellationToken = default)
-    {
-        var value = await Invoke("read", key, null, cancellationToken).ConfigureAwait(false);
-        return value switch
-        {
-            null => null,
-            string text => text,
-            _ => throw new InvalidDataException("Invalid secure-storage response."),
-        };
-    }
+    public Task<string?> ReadAsync(string key, CancellationToken cancellationToken = default) =>
+        Call(
+            () =>
+            {
+                ValidateKey(key);
+                return api.ReadAsync(key, applicationId, cancellationToken);
+            }
+        );
 
     public async Task WriteAsync(
         string key,
@@ -32,12 +34,27 @@ internal sealed class ChannelSecureStorage : ISecureStorage
     {
         if (value is { Length: > 4 * 1024 * 1024 })
             throw new ArgumentOutOfRangeException(nameof(value));
-        await Invoke(value is null ? "delete" : "write", key, value, cancellationToken)
+        if (value is null)
+        {
+            await DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        await Call(() =>
+            {
+                ValidateKey(key);
+                return api.WriteAsync(key, value, applicationId, cancellationToken);
+            })
             .ConfigureAwait(false);
     }
 
-    public async Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
-        await Invoke("delete", key, null, cancellationToken).ConfigureAwait(false);
+    public Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
+        Call(
+            () =>
+            {
+                ValidateKey(key);
+                return api.DeleteAsync(key, applicationId, cancellationToken);
+            }
+        );
 
     public async Task<bool> ContainsKeyAsync(
         string key,
@@ -46,43 +63,40 @@ internal sealed class ChannelSecureStorage : ISecureStorage
 
     public async Task<IReadOnlyDictionary<string, string>> ReadAllAsync(
         CancellationToken cancellationToken = default
-    )
+    ) =>
+        new Dictionary<string, string>(
+            await Call(() => api.ReadAllAsync(applicationId, cancellationToken))
+                .ConfigureAwait(false),
+            StringComparer.Ordinal
+        );
+
+    public Task DeleteAllAsync(CancellationToken cancellationToken = default) =>
+        Call(() => api.DeleteAllAsync(applicationId, cancellationToken));
+
+    private static void ValidateKey(string key)
     {
-        var value = await Invoke("readAll", null, null, cancellationToken).ConfigureAwait(false);
-        if (value is not Dictionary<string, object?> fields)
-            throw new InvalidDataException("Invalid secure-storage response.");
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (key, item) in fields)
-            result.Add(
-                key,
-                item as string ?? throw new InvalidDataException("Invalid secure-storage value.")
-            );
-        return result;
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (key.Length > 1024 || key.Contains('\0'))
+            throw new ArgumentException("Invalid secure-storage key.", nameof(key));
     }
 
-    public async Task DeleteAllAsync(CancellationToken cancellationToken = default) =>
-        await Invoke("deleteAll", null, null, cancellationToken).ConfigureAwait(false);
-
-    private async Task<object?> Invoke(
-        string method,
-        string? key,
-        string? value,
-        CancellationToken token
-    )
+    private static async Task Call(Func<Task> call)
     {
-        if (method is "read" or "write" or "delete")
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(key);
-            if (key!.Length > 1024 || key.Contains('\0'))
-                throw new ArgumentException("Invalid secure-storage key.", nameof(key));
-        }
         try
         {
-            var arguments = new Dictionary<string, object?> { ["key"] = key, ["value"] = value };
-            if (applicationId is not null)
-                arguments["applicationId"] = applicationId;
-            return await channel.InvokeAsync(method, arguments, token)
-                .ConfigureAwait(false);
+            await call().ConfigureAwait(false);
+        }
+        catch (PluginException error) when (error.Code == "secure_storage_unavailable")
+        {
+            throw new SecureStorageUnavailableException(error.Message, error);
+        }
+    }
+
+    private static async Task<T> Call<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call().ConfigureAwait(false);
         }
         catch (PluginException error) when (error.Code == "secure_storage_unavailable")
         {

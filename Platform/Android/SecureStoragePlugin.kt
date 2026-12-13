@@ -23,68 +23,81 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-class SecureStoragePlugin(activity: Activity) {
+/**
+ * Implements the generated [SecureStorageApi] (Contracts.g.kt, generated from
+ * SecureStorageContract.cs). Requests arrive on the main looper; the DataStore and Tink work runs
+ * on an IO coroutine and completes the [NativeResult] from there (the SDK marshals the reply back
+ * to the main looper).
+ */
+class SecureStoragePlugin(activity: Activity) : SecureStorageApi {
     private val context = activity.applicationContext
 
     init {
-        val channel = NativeChannels.channel("dotnative.secure-storage")
-        for (method in listOf("read", "write", "delete", "readAll", "deleteAll")) {
-            channel.handle(method) { arguments, reply ->
-                val fields = arguments as? Map<*, *>
-                val provided = fields?.get("applicationId") as? String
-                val namespace = provided?.takeIf { it.isNotEmpty() } ?: context.packageName
-                val key = fields?.get("key") as? String
-                val value = fields?.get("value") as? String
-                if (
-                    namespace == null ||
-                        !namespace.matches(Regex("[A-Za-z0-9_.-]{1,128}")) ||
-                        namespace == "." ||
-                        namespace == ".." ||
-                        (method in listOf("read", "write", "delete") &&
-                            (key.isNullOrBlank() || key.length > 1024 || key.contains('\u0000'))) ||
-                        (method == "write" && (value == null || value.length > 4 * 1024 * 1024))
-                ) {
-                    reply.failure("invalid_argument", "Invalid secure-storage arguments")
-                    return@handle
-                }
-                val job = scope.launch {
-                    try {
-                        val store = storage(context, namespace)
-                        val result =
-                            when (method) {
-                                "read" -> store.read()[key]
-                                "readAll" -> store.read()
-                                "write" -> {
-                                    store.change { it[key!!] = value!! }
-                                    null
-                                }
-                                "delete" -> {
-                                    store.change { it.remove(key!!) }
-                                    null
-                                }
-                                else -> {
-                                    store.change { it.clear() }
-                                    null
-                                }
-                            }
-                        withContext(Dispatchers.Main) { reply.success(result) }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        withContext(Dispatchers.Main) {
-                            reply.failure(
-                                "secure_storage_unavailable",
-                                "The protected credential store is unavailable. No plaintext fallback was used.",
-                            )
-                        }
-                    }
-                }
-                reply.onCancel = { job.cancel() }
+        SecureStorageApiChannel.register(this)
+    }
+
+    override fun read(key: String, applicationId: String?, result: NativeResult<String?>) =
+        run(result, applicationId, key = key) { it.read()[key] }
+
+    override fun write(
+        key: String,
+        value: String,
+        applicationId: String?,
+        result: NativeResult<Unit>,
+    ) {
+        if (value.length > 4 * 1024 * 1024) {
+            result.failure(NativeChannelException("invalid_argument", "Invalid secure-storage value"))
+            return
+        }
+        run(result, applicationId, key = key) { store -> store.change { it[key] = value } }
+    }
+
+    override fun delete(key: String, applicationId: String?, result: NativeResult<Unit>) =
+        run(result, applicationId, key = key) { store -> store.change { it.remove(key) } }
+
+    override fun readAll(applicationId: String?, result: NativeResult<Map<String, String>>) =
+        run(result, applicationId) { it.read() }
+
+    override fun deleteAll(applicationId: String?, result: NativeResult<Unit>) =
+        run(result, applicationId) { store -> store.change { it.clear() } }
+
+    /** Validates the namespace (and the key when the method has one), then runs [work] on IO. */
+    private fun <T> run(
+        result: NativeResult<T>,
+        applicationId: String?,
+        key: String? = null,
+        work: suspend (Storage) -> T,
+    ) {
+        val namespace = applicationId?.takeIf { it.isNotEmpty() } ?: context.packageName
+        if (
+            !namespace.matches(Regex("[A-Za-z0-9_.-]{1,128}")) ||
+                namespace == "." ||
+                namespace == ".." ||
+                (key != null && (key.isBlank() || key.length > 1024 || key.contains('\u0000')))
+        ) {
+            result.failure(
+                NativeChannelException("invalid_argument", "Invalid secure-storage arguments")
+            )
+            return
+        }
+        val job = scope.launch {
+            try {
+                val value = work(storage(context, namespace))
+                result.success(value)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                result.failure(
+                    NativeChannelException(
+                        "secure_storage_unavailable",
+                        "The protected credential store is unavailable. No plaintext fallback was used.",
+                    )
+                )
             }
         }
+        result.onCancel { job.cancel() }
     }
 
     private class Storage(val data: DataStore<Preferences>, val aead: Aead, namespace: String) {

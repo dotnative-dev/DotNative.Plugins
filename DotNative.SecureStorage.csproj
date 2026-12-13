@@ -16,6 +16,10 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**" />
+    <InternalsVisibleTo Include="DotNative.SecureStorage.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference
       Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
       Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
@@ -38,6 +42,20 @@
     <None Remove="Platform/**/*;buildTransitive/**/*" />
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
   </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!--
+    Typed contract (SecureStorageContract.cs): the generator emits the managed client; the native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). The NuGet fallback (PackageReference
+    DotNative) gains the generator with the next DotNative release.
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

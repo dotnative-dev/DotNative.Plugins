@@ -35,6 +35,16 @@ The API provides CRUD operations, nullable write/delete semantics and read-all e
 
 Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`. macOS Keychain, Windows Credential Manager, and Linux Secret Service (GNOME Keyring on Debian 12 ARM64) passed CRUD, enumeration, deletion, and separate-process persistence checks. Linux requires an unlocked Secret Service and never falls back to plaintext.
 
+## Typed channel contract
+
+The mobile channel (`dotnative.secure-storage`, version 1) is declared in `SecureStorageContract.cs`
+and the native protocol, codecs and registration in `Platform/*/Contracts.g.*` are generated with
+`dotnative plugin generate` (check with `--check`; the lock is `dotnative/contracts.lock`). The wire
+method names and argument shapes are those of the original untyped protocol. Building the contract
+needs a DotNative checkout that contains the generator (`-p:DotNativeSourceRoot=...`); the
+`PackageReference` fallback gains it with the next DotNative release. Wire tests:
+`dotnet run --project tests/DotNative.SecureStorage.Tests -p:DotNativeSourceRoot=../dotNative`.
+
 ## Direct use
 
 `SecureStorage.Create(channels, target, applicationId: null)` creates the correct

@@ -1,59 +1,80 @@
 import Foundation
 import Security
 
-@MainActor final class SecureStoragePlugin {
+/// Implements the generated `SecureStorageApi` (Contracts.g.swift, generated from
+/// SecureStorageContract.cs). Requests arrive on the main actor; Keychain calls run on the
+/// `KeychainWorker` actor so the UI thread is never blocked.
+@MainActor final class SecureStoragePlugin: SecureStorageApi {
   private static var instance: SecureStoragePlugin?
   private let worker = KeychainWorker()
 
   static func register() {
-    if instance == nil { instance = SecureStoragePlugin() }
+    guard instance == nil else { return }
+    let plugin = SecureStoragePlugin()
+    instance = plugin
+    SecureStorageApiChannel.register(plugin)
   }
 
-  private init() {
-    let channel = NativeChannels.channel("dotnative.secure-storage")
-    for method in ["read", "write", "delete", "readAll", "deleteAll"] {
-      channel.handle(method) { [worker] arguments, reply in
-        let fields = arguments.fields
-        let provided = fields["applicationId"]?.string
-        let namespace = (provided?.isEmpty == false ? provided : nil) ?? Bundle.main.bundleIdentifier
-        guard let namespace,
-          namespace.range(of: "^[A-Za-z0-9_.-]{1,128}$", options: .regularExpression) != nil,
-          namespace != ".", namespace != ".."
-        else {
-          reply.failure("invalid_argument", "Invalid application identifier")
-          return
-        }
-        let key = fields["key"]?.string
-        let value = fields["value"]?.string
-        if ["read", "write", "delete"].contains(method) {
-          guard let key, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            key.utf16.count <= 1024, !key.contains("\0")
-          else {
-            reply.failure("invalid_argument", "Invalid secure-storage key")
-            return
-          }
-        }
-        if method == "write", value == nil || value!.utf16.count > 4 * 1024 * 1024 {
-          reply.failure("invalid_argument", "Invalid secure-storage value")
-          return
-        }
-        let task = Task {
-          let result = await worker.perform(method, namespace, key, value)
-          guard !Task.isCancelled else { return }
-          switch result {
-          case .empty: reply.success(.null)
-          case .text(let value): reply.success(.string(value))
-          case .values(let values): reply.success(.map(values.mapValues { .string($0) }))
-          case .failure(let status):
-            reply.failure(
-              "secure_storage_unavailable",
-              "Keychain operation failed (OSStatus \(status)). No plaintext fallback was used.")
-          }
-        }
-        reply.onCancel = { task.cancel() }
-      }
-    }
+  func read(key: String, applicationId: String?) async throws -> String? {
+    let result = try await perform(.read(try Self.checked(key)), applicationId)
+    if case .text(let value) = result { return value }
+    return nil
   }
+
+  func write(key: String, value: String, applicationId: String?) async throws {
+    guard value.utf16.count <= 4 * 1024 * 1024 else {
+      throw ChannelFailure("invalid_argument", "Invalid secure-storage value")
+    }
+    _ = try await perform(.write(try Self.checked(key), value), applicationId)
+  }
+
+  func delete(key: String, applicationId: String?) async throws {
+    _ = try await perform(.delete(try Self.checked(key)), applicationId)
+  }
+
+  func readAll(applicationId: String?) async throws -> [String: String] {
+    let result = try await perform(.readAll, applicationId)
+    if case .values(let values) = result { return values }
+    return [:]
+  }
+
+  func deleteAll(applicationId: String?) async throws {
+    _ = try await perform(.deleteAll, applicationId)
+  }
+
+  private func perform(_ operation: KeychainOperation, _ applicationId: String?) async throws
+    -> KeychainResult
+  {
+    let namespace =
+      (applicationId?.isEmpty == false ? applicationId : nil) ?? Bundle.main.bundleIdentifier
+    guard let namespace,
+      namespace.range(of: "^[A-Za-z0-9_.-]{1,128}$", options: .regularExpression) != nil,
+      namespace != ".", namespace != ".."
+    else { throw ChannelFailure("invalid_argument", "Invalid application identifier") }
+    let result = await worker.perform(operation, namespace)
+    try Task.checkCancellation()
+    if case .failure(let status) = result {
+      throw ChannelFailure(
+        "secure_storage_unavailable",
+        "Keychain operation failed (OSStatus \(status)). No plaintext fallback was used.")
+    }
+    return result
+  }
+
+  private static func checked(_ key: String) throws -> String {
+    guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      key.utf16.count <= 1024, !key.contains("\0")
+    else { throw ChannelFailure("invalid_argument", "Invalid secure-storage key") }
+    return key
+  }
+}
+
+private enum KeychainOperation: Sendable {
+  case read(String)
+  case write(String, String)
+  case delete(String)
+  case readAll
+  case deleteAll
 }
 
 private enum KeychainResult: Sendable {
@@ -65,20 +86,17 @@ private enum KeychainResult: Sendable {
 
 // Serializes Keychain operations away from the renderer UI thread.
 private actor KeychainWorker {
-  func perform(_ method: String, _ namespace: String, _ key: String?, _ value: String?)
-    -> KeychainResult
-  {
+  func perform(_ operation: KeychainOperation, _ namespace: String) -> KeychainResult {
     if Task.isCancelled { return .empty }
     var query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: "dotnative.secure-storage.\(namespace)",
       kSecAttrSynchronizable as String: false,
     ]
-    if let key { query[kSecAttrAccount as String] = key }
     var status: OSStatus = errSecSuccess
-    switch method {
-    case "write":
-      guard let value else { return .failure(errSecParam) }
+    switch operation {
+    case .write(let key, let value):
+      query[kSecAttrAccount as String] = key
       let updates: [String: Any] = [
         kSecValueData as String: Data(value.utf8),
         kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -94,10 +112,15 @@ private actor KeychainWorker {
           status = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
         }
       }
-    case "delete", "deleteAll":
+    case .delete(let key):
+      query[kSecAttrAccount as String] = key
       status = SecItemDelete(query as CFDictionary)
       if status == errSecItemNotFound { status = errSecSuccess }
-    case "read":
+    case .deleteAll:
+      status = SecItemDelete(query as CFDictionary)
+      if status == errSecItemNotFound { status = errSecSuccess }
+    case .read(let key):
+      query[kSecAttrAccount as String] = key
       query[kSecReturnData as String] = true
       query[kSecMatchLimit as String] = kSecMatchLimitOne
       var item: CFTypeRef?
@@ -108,7 +131,7 @@ private actor KeychainWorker {
         else { return .failure(errSecDecode) }
         return .text(value)
       }
-    case "readAll":
+    case .readAll:
       query[kSecReturnData as String] = true
       query[kSecReturnAttributes as String] = true
       query[kSecMatchLimit as String] = kSecMatchLimitAll
@@ -127,7 +150,6 @@ private actor KeychainWorker {
         }
         return .values(values)
       }
-    default: return .failure(errSecParam)
     }
     return status == errSecSuccess ? .empty : .failure(status)
   }
