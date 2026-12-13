@@ -1,6 +1,6 @@
 import AppKit
 
-/// Implements the generated `ToastApi` (see Contracts.g.swift, generated from ToastContract.cs).
+/// Implements the generated `ToastApi` (see DotNative.Toast.Contracts.g.swift, generated from ToastContract.cs).
 @MainActor final class ToastPlugin: ToastApi {
     private static var instance: ToastPlugin?
     static func register() {

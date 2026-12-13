@@ -2,7 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.Toast.Contracts.g.hpp"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -76,7 +76,7 @@ bool Register() {
  if(!RegisterClassExW(&cls)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return false;
  done=true;return true;
 }
-// Implements the generated ToastApi (Contracts.g.hpp, generated from ToastContract.cs).
+// Implements the generated ToastApi (DotNative.Toast.Contracts.g.hpp, generated from ToastContract.cs).
 // Everything runs on the UI thread, which owns the window and runs the message loop for the timer.
 class Toaster final : public DotNative::Toast::ToastApi {
   std::shared_ptr<State> state;

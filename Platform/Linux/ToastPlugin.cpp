@@ -1,6 +1,6 @@
 #include <gtk/gtk.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.Toast.Contracts.g.hpp"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -54,7 +54,7 @@ bool Blank(const std::string& text) {
  for(const char* p=text.c_str();*p;p=g_utf8_next_char(p))if(!g_unichar_isspace(g_utf8_get_char(p)))return false;
  return true;
 }
-// Implements the generated ToastApi (Contracts.g.hpp, generated from ToastContract.cs).
+// Implements the generated ToastApi (DotNative.Toast.Contracts.g.hpp, generated from ToastContract.cs).
 // Everything runs on the GTK main thread.
 class Toaster final : public DotNative::Toast::ToastApi {
   StatePtr state;

@@ -7,7 +7,7 @@ import android.view.Gravity
 import android.widget.TextView
 import android.widget.Toast
 
-/** Implements the generated [ToastApi] (Contracts.g.kt, generated from ToastContract.cs). */
+/** Implements the generated [ToastApi] (DotNative.Toast.Contracts.g.kt, generated from ToastContract.cs). */
 class ToastPlugin(private val activity: Activity) : ToastApi {
     init {
         ToastApiChannel.register(this)

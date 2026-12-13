@@ -27,7 +27,7 @@ one. If a host has no native Toast plugin registered (the call answers
 ## Typed channel contract
 
 The channel `dotnative.toast` (v1) is declared in `ToastContract.cs`. The native
-`Contracts.g.*` files and `dotnative/contracts.lock` are generated from it with
+`DotNative.Toast.Contracts.g.*` files and `dotnative/contracts.lock` are generated from it with
 `dotnative plugin generate`; do not edit them. The wire format (method `show`,
 argument `{message}`) is unchanged, so earlier natives and managed code keep
 working. Building the contract needs the DotNative generator: set
