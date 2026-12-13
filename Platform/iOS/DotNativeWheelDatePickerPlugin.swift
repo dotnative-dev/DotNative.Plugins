@@ -1,33 +1,67 @@
 import UIKit
 
-@MainActor enum DotNativeWheelDatePickerPlugin {
+/// Implements the generated `WheelDatePickerApi` (see Contracts.g.swift, generated from
+/// WheelDatePickerContract.cs). The dialog runs on the main actor; cancelling the call (or a
+/// session reset) dismisses it.
+@MainActor final class DotNativeWheelDatePickerPlugin: WheelDatePickerApi {
   private static var active: NativeDateDialog?
+  private static var instance: DotNativeWheelDatePickerPlugin?
+
   static func register() {
-    NativeChannels.channel("dotnative.wheeldatepicker").onReset = { active?.cancel() }
-    NativeChannels.channel("dotnative.wheeldatepicker").handle("show") { args, reply in
-      guard let options = DateOptions(args) else {
-        reply.failure("invalid_arguments", "Expected valid date picker options")
-        return
-      }
-      guard active == nil, let presenter = NativeChannels.presenter,
-        presenter.presentedViewController == nil
-      else {
-        reply.failure("picker_unavailable", "Another dialog is already presented")
-        return
-      }
-      let dialog = NativeDateDialog(options: options) { date in
-        active = nil
-        reply.success(date.map { .string($0) } ?? .null)
-      }
-      reply.onCancel = { [weak dialog] in dialog?.cancel() }
-      active = dialog
-      presenter.present(dialog, animated: true)
-    }
-    NativeChannels.channel("dotnative.wheeldatepicker").handle("cancel") { _, reply in
-      active?.cancel()
-      reply.success(.null)
+    guard instance == nil else { return }
+    let plugin = DotNativeWheelDatePickerPlugin()
+    instance = plugin
+    WheelDatePickerApiChannel.register(plugin)
+    let contract = WheelDatePickerApiChannel.contract
+    NativeChannels.channel(contract.name, version: contract.version).onReset = { active?.cancel() }
+  }
+
+  /// Resumes the pending `show` at most once, by whichever of confirmation, dismissal,
+  /// `cancel` or task cancellation comes first.
+  @MainActor private final class Pending {
+    var continuation: CheckedContinuation<String?, Never>?
+    func finish(_ value: String?) {
+      guard let continuation = continuation else { return }
+      self.continuation = nil
+      continuation.resume(returning: value)
     }
   }
+
+  func show(
+    minimumDate: String, maximumDate: String, initialDate: String, title: String,
+    confirmText: String, cancelText: String, locale: String?, looping: Bool
+  ) async throws -> String? {
+    guard
+      let options = DateOptions(
+        minimum: minimumDate, maximum: maximumDate, initial: initialDate, title: title,
+        confirm: confirmText, cancel: cancelText, locale: locale, looping: looping)
+    else { throw ChannelFailure("invalid_arguments", "Expected valid date picker options") }
+    guard Self.active == nil, let presenter = NativeChannels.presenter,
+      presenter.presentedViewController == nil
+    else { throw ChannelFailure("picker_unavailable", "Another dialog is already presented") }
+    let pending = Pending()
+    let dialog = NativeDateDialog(options: options) { date in
+      Self.active = nil
+      pending.finish(date)
+    }
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        pending.continuation = continuation
+        // The call was cancelled (or the session reset) before this task started.
+        if Task.isCancelled {
+          pending.finish(nil)
+          return
+        }
+        dialog.started = true
+        Self.active = dialog
+        presenter.present(dialog, animated: true)
+      }
+    } onCancel: {
+      Task { @MainActor in dialog.cancel() }
+    }
+  }
+
+  func cancel() async throws { Self.active?.cancel() }
 }
 
 @MainActor private final class NativeDateDialog: UIViewController {
@@ -41,12 +75,13 @@ import UIKit
   private var month: Int
   private var day: Int
   private var finished = false
+  /// Set once the dialog is being presented; a cancel before that has nothing to dismiss.
+  var started = false
   private let minimum: DateComponents
   private let maximum: DateComponents
   private let looping: Bool
   private let background: UIColor
   private let foreground: UIColor
-  private let font: UIFont
   private let locale: Locale?
   private static let calendar = Calendar(identifier: .gregorian)
 
@@ -63,7 +98,6 @@ import UIKit
     looping = options.looping
     background = options.background
     foreground = options.foreground
-    font = options.font
     locale = options.locale
     self.completion = completion
     super.init(nibName: nil, bundle: nil)
@@ -130,7 +164,7 @@ import UIKit
     formatter.dateFormat = "yyyy-MM-dd"
     finish(formatter.string(from: picker.date))
   }
-  @objc func cancel() { finish(nil) }
+  @objc func cancel() { if started { finish(nil) } }
   private func finish(_ date: String?) {
     guard !finished else { return }
     finished = true
@@ -146,27 +180,20 @@ import UIKit
   let confirm: String
   let cancel: String
   let looping: Bool
-  let background: UIColor
-  let foreground: UIColor
-  let font: UIFont
+  let background = UIColor(red: 246 / 255, green: 246 / 255, blue: 246 / 255, alpha: 1)
+  let foreground = UIColor.black
   let locale: Locale?
-  init?(_ args: PluginValue) {
-    guard case .map(let map) = args else { return nil }
-    func text(_ key: String) -> String? {
-      if case .string(let value)? = map[key] { return value }
-      return nil
-    }
+  init?(
+    minimum minText: String, maximum maxText: String, initial initialText: String, title: String,
+    confirm: String, cancel: String, locale: String?, looping: Bool
+  ) {
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
     formatter.isLenient = false
-    guard let minText = text("minimumDate"), let maxText = text("maximumDate"),
-      let initialText = text("initialDate"),
-      let min = formatter.date(from: minText), let max = formatter.date(from: maxText),
-      let date = formatter.date(from: initialText),
-      min <= date, date <= max, let title = text("title"), let confirm = text("confirmText"),
-      let cancel = text("cancelText")
+    guard let min = formatter.date(from: minText), let max = formatter.date(from: maxText),
+      let date = formatter.date(from: initialText), min <= date, date <= max
     else { return nil }
     minimum = min
     maximum = max
@@ -174,23 +201,7 @@ import UIKit
     self.title = title
     self.confirm = confirm
     self.cancel = cancel
-    locale = text("locale").map { Locale(identifier: $0) }
-    if case .bool(let value)? = map["looping"] { looping = value } else { looping = true }
-    func color(_ key: String, _ fallback: Int64) -> UIColor {
-      let bits: Int64
-      if case .integer(let value)? = map[key] { bits = value } else { bits = fallback }
-      return UIColor(
-        red: CGFloat((bits >> 16) & 255) / 255, green: CGFloat((bits >> 8) & 255) / 255,
-        blue: CGFloat(bits & 255) / 255, alpha: CGFloat((bits >> 24) & 255) / 255)
-    }
-    background = color("backgroundColor", 0xfff6_f6f6)
-    foreground = color("textColor", 0xff00_0000)
-    let size: CGFloat
-    if case .double(let value)? = map["fontSize"], value.isFinite, value > 0 {
-      size = CGFloat(value)
-    } else {
-      size = 16
-    }
-    font = text("fontFamily").flatMap { UIFont(name: $0, size: size) } ?? .systemFont(ofSize: size)
+    self.looping = looping
+    self.locale = locale.map { Locale(identifier: $0) }
   }
 }

@@ -23,12 +23,21 @@
   <ItemGroup>
     <None Include="README.md;LICENSE;THIRD_PARTY_NOTICES" Pack="true" PackagePath="/" />
     <None Update="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="example/**/*.cs" />
-    <None Remove="example/**/*" />
+    <Compile Remove="example/**/*.cs;tests/**/*.cs" />
+    <None Remove="example/**/*;tests/**/*" />
+    <InternalsVisibleTo Include="DotNative.WheelDatePicker.Tests" />
     <PackageReference Include="DotNative" Version="0.1.0-preview.10" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
   </ItemGroup>
+  <!--
+    Typed contract (WheelDatePickerContract.cs): the generator emits the managed client; the native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). Until the DotNative package that ships the
+    generator is released, builds use the source checkout (DotNativeSourceRoot).
+  -->
+  <Import Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets" Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')" />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

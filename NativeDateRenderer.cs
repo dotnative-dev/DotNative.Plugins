@@ -7,7 +7,7 @@ namespace DotNative.WheelDatePicker;
 internal sealed class NativeDateRenderer(IPlatformChannels channels, DatePickerOptions defaults)
     : IWheelDatePicker
 {
-    private readonly MethodChannel channel = channels.Get("dotnative.wheeldatepicker");
+    private readonly IWheelDatePickerApi api = new WheelDatePickerApiClient(channels);
     private static readonly ConditionalWeakTable<IPlatformChannels, SemaphoreSlim> Gates = new();
     private readonly SemaphoreSlim gate = Gates.GetValue(channels, _ => new(1, 1));
 
@@ -33,37 +33,35 @@ internal sealed class NativeDateRenderer(IPlatformChannels channels, DatePickerO
         if (date > value.MaximumDate)
             date = value.MaximumDate;
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var sent = false;
         try
         {
-            var result = await channel
-                .InvokeAsync(
-                    "show",
-                    new Dictionary<string, object?>
-                    {
-                        ["minimumDate"] = value.MinimumDate.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["maximumDate"] = value.MaximumDate.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["initialDate"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        ["title"] = value.Title,
-                        ["confirmText"] = value.ConfirmText,
-                        ["cancelText"] = value.CancelText,
-                        ["locale"] = value.Locale,
-                        ["looping"] = value.Looping,
-                    },
+            // Complete the contract handshake first so that the show request, and the cancel
+            // that may follow it, are handed to the dispatcher in order (it is FIFO), and so
+            // that a cancellation during the handshake sends nothing at all.
+            await TypedChannel
+                .Get(channels, WheelDatePickerApiRegistration.Contract)
+                .VerifyAsync(cancellationToken)
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            sent = true;
+            var result = await api.ShowAsync(
+                    value.MinimumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    value.MaximumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    value.Title,
+                    value.ConfirmText,
+                    value.CancelText,
+                    value.Locale,
+                    value.Looping,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
             if (result is null)
                 return null;
             if (
-                result is not string text
-                || !DateOnly.TryParseExact(
-                    text,
+                !DateOnly.TryParseExact(
+                    result,
                     "yyyy-MM-dd",
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -79,10 +77,8 @@ internal sealed class NativeDateRenderer(IPlatformChannels channels, DatePickerO
         {
             try
             {
-                if (cancellationToken.IsCancellationRequested)
-                    await channel
-                        .InvokeAsync("cancel", cancellationToken: CancellationToken.None)
-                        .ConfigureAwait(false);
+                if (sent && cancellationToken.IsCancellationRequested)
+                    await api.CancelAsync().ConfigureAwait(false);
             }
             finally
             {

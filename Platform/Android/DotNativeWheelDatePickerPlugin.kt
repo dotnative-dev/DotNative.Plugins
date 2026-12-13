@@ -18,53 +18,72 @@ import java.util.Locale
 private var activeWheelDatePicker: Dialog? = null
 
 fun DotNativeWheelDatePickerPlugin(activity: Activity) {
-    val channel = NativeChannels.channel("dotnative.wheeldatepicker")
-    channel.onReset = { activeWheelDatePicker?.dismiss() }
-    channel.handle("show") { args, reply ->
-        val map = args as? Map<*, *>
-        fun date(key: String): Calendar? {
-            val parts = (map?.get(key) as? String)?.split("-") ?: return null
-            if (parts.size != 3) return null
-            return try {
-                GregorianCalendar().apply {
-                    isLenient = false
-                    clear()
-                    set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
-                    timeInMillis
-                }
-            } catch (_: Exception) {
-                null
+    val plugin = WheelDatePickerPlugin(activity)
+    WheelDatePickerApiChannel.register(plugin)
+    val contract = WheelDatePickerApiChannel.contract
+    NativeChannels.channel(contract.name, contract.version).onReset = {
+        activeWheelDatePicker?.dismiss()
+    }
+}
+
+/**
+ * Implements the generated [WheelDatePickerApi] (Contracts.g.kt, generated from
+ * WheelDatePickerContract.cs). Requests arrive on the main looper; cancelling the call
+ * dismisses the dialog.
+ */
+private class WheelDatePickerPlugin(private val activity: Activity) : WheelDatePickerApi {
+    private fun date(text: String): Calendar? {
+        val parts = text.split("-")
+        if (parts.size != 3) return null
+        return try {
+            GregorianCalendar().apply {
+                isLenient = false
+                clear()
+                set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+                timeInMillis
             }
+        } catch (_: Exception) {
+            null
         }
-        val minimum = date("minimumDate")
-        val maximum = date("maximumDate")
-        val initial = date("initialDate")
-        val title = map?.get("title") as? String
-        val confirm = map?.get("confirmText") as? String
-        val cancel = map?.get("cancelText") as? String
-        val localeTag = map?.get("locale") as? String
-        val locale =
+    }
+
+    override fun show(
+        minimumDate: String,
+        maximumDate: String,
+        initialDate: String,
+        title: String,
+        confirmText: String,
+        cancelText: String,
+        locale: String?,
+        looping: Boolean,
+        result: NativeResult<String?>,
+    ) {
+        val minimum = date(minimumDate)
+        val maximum = date(maximumDate)
+        val initial = date(initialDate)
+        val pickerLocale =
             try {
-                localeTag?.let { Locale.Builder().setLanguageTag(it).build() }
+                locale?.let { Locale.Builder().setLanguageTag(it).build() }
             } catch (_: java.util.IllformedLocaleException) {
-                reply.failure("invalid_arguments", "Expected a valid locale tag")
-                return@handle
+                result.failure(NativeChannelException("invalid_arguments", "Expected a valid locale tag"))
+                return
             }
         if (
             minimum == null ||
                 maximum == null ||
                 initial == null ||
-                title == null ||
-                confirm == null ||
-                cancel == null ||
                 initial.before(minimum) ||
                 initial.after(maximum)
         ) {
-            reply.failure("invalid_arguments", "Expected valid date picker options")
+            result.failure(
+                NativeChannelException("invalid_arguments", "Expected valid date picker options")
+            )
         } else if (activeWheelDatePicker != null || activity.isFinishing || activity.isDestroyed) {
-            reply.failure(
-                "picker_unavailable",
-                "A picker is already open or the activity is unavailable",
+            result.failure(
+                NativeChannelException(
+                    "picker_unavailable",
+                    "A picker is already open or the activity is unavailable",
+                )
             )
         } else {
             var finished = false
@@ -72,42 +91,42 @@ fun DotNativeWheelDatePickerPlugin(activity: Activity) {
                 if (!finished) {
                     finished = true
                     activeWheelDatePicker = null
-                    reply.success(value)
+                    result.success(value)
                 }
             }
             val context = ContextThemeWrapper(activity, android.R.style.Theme_Holo_Light_Dialog)
-            if (locale != null) {
+            if (pickerLocale != null) {
                 context.applyOverrideConfiguration(
-                    Configuration(activity.resources.configuration).apply { setLocale(locale) },
+                    Configuration(activity.resources.configuration).apply { setLocale(pickerLocale) },
                 )
             }
-            val pickerLocale = locale ?: context.resources.configuration.locales[0]
             val wheels =
                 LocalizedDateWheels(
                     context,
                     minimum,
                     maximum,
                     initial,
-                    pickerLocale,
-                    map?.get("looping") as? Boolean ?: true,
+                    pickerLocale ?: context.resources.configuration.locales[0],
+                    looping,
                 )
             val dialog =
                 AlertDialog.Builder(context)
                     .setTitle(title)
                     .setView(wheels)
-                    .setPositiveButton(confirm) { _, _ -> finish(wheels.date()) }
-                    .setNegativeButton(cancel) { _, _ -> finish(null) }
+                    .setPositiveButton(confirmText) { _, _ -> finish(wheels.date()) }
+                    .setNegativeButton(cancelText) { _, _ -> finish(null) }
                     .create()
             dialog.setOnCancelListener { finish(null) }
             dialog.setOnDismissListener { finish(null) }
-            reply.onCancel = { dialog.dismiss() }
+            result.onCancel { dialog.dismiss() }
             activeWheelDatePicker = dialog
             dialog.show()
         }
     }
-    channel.handle("cancel") { _, reply ->
+
+    override fun cancel(result: NativeResult<Unit>) {
         activeWheelDatePicker?.dismiss()
-        reply.success(null)
+        result.success(Unit)
     }
 }
 
