@@ -3,10 +3,9 @@ using DotNative.Plugins;
 
 namespace DotNative.WheelTimePicker;
 
-internal sealed class NativeTimeRenderer(IPlatformChannels channels, TimePickerOptions defaults)
+internal sealed class NativeTimeRenderer(IWheelTimePickerApi api, TimePickerOptions defaults)
     : IWheelTimePicker
 {
-    private readonly MethodChannel channel = channels.Get("dotnative.wheeltimepicker");
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public async Task<TimeOnly?> ShowAsync(
@@ -23,29 +22,23 @@ internal sealed class NativeTimeRenderer(IPlatformChannels channels, TimePickerO
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var result = await channel
-                .InvokeAsync(
-                    "show",
-                    new Dictionary<string, object?>
-                    {
-                        ["initialTime"] = time.ToString("HH:mm", CultureInfo.InvariantCulture),
-                        ["minuteInterval"] = value.MinuteInterval,
-                        ["is24Hour"] = value.Is24Hour,
-                        ["locale"] = value.Locale,
-                        ["title"] = value.Title,
-                        ["confirmText"] = value.ConfirmText,
-                        ["cancelText"] = value.CancelText,
-                        ["looping"] = value.Looping,
-                    },
+            var result = await api.ShowAsync(
+                    time.ToString("HH:mm", CultureInfo.InvariantCulture),
+                    value.MinuteInterval,
+                    value.Is24Hour,
+                    value.Locale,
+                    value.Title,
+                    value.ConfirmText,
+                    value.CancelText,
+                    value.Looping,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
             if (result is null)
                 return null;
             if (
-                result is not string text
-                || !TimeOnly.TryParseExact(
-                    text,
+                !TimeOnly.TryParseExact(
+                    result,
                     "HH:mm",
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -61,9 +54,7 @@ internal sealed class NativeTimeRenderer(IPlatformChannels channels, TimePickerO
             try
             {
                 if (cancellationToken.IsCancellationRequested)
-                    await channel
-                        .InvokeAsync("cancel", cancellationToken: CancellationToken.None)
-                        .ConfigureAwait(false);
+                    await api.CancelAsync().ConfigureAwait(false);
             }
             finally
             {

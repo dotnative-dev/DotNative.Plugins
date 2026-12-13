@@ -30,3 +30,19 @@ Dismissal returns null.
 
 On net10.0, `services.WheelTimePicker` is the extension property. On net9.0,
 call `services.WheelTimePicker()`.
+
+## Desktop
+
+Desktop apps should use DotNative's native time picker. This plugin's shared wheel
+dialog on macOS, Windows and Linux is a fallback, and no desktop native code is
+generated for it.
+
+## Typed channel contract
+
+The native channel `dotnative.wheeltimepicker` is declared in
+`WheelTimePickerContract.cs`. `Platform/iOS/Contracts.g.swift`,
+`Platform/Android/Contracts.g.kt` and `dotnative/contracts.lock` come from
+`dotnative plugin generate` and are committed. The wire protocol is unchanged, so
+older natives and newer C# (and the reverse) keep working. The generator ships in
+the `DotNative` NuGet package after `0.1.0-preview.10`; until then build against a
+DotNative source checkout (`DotNativeSourceRoot`).

@@ -11,91 +11,104 @@ import android.widget.NumberPicker
 import java.text.DateFormatSymbols
 import java.util.Locale
 
-private var activeWheelTimePicker: Dialog? = null
+/**
+ * Implements the generated [WheelTimePickerApi] (Contracts.g.kt, generated from
+ * WheelTimePickerContract.cs). Requests arrive on the main looper; cancelling the C# token runs
+ * the [NativeResult.onCancel] hook, which dismisses the dialog.
+ */
+class DotNativeWheelTimePickerPlugin(private val activity: Activity) : WheelTimePickerApi {
+    private var active: Dialog? = null
 
-fun DotNativeWheelTimePickerPlugin(activity: Activity) {
-    val channel = NativeChannels.channel("dotnative.wheeltimepicker")
-    channel.onReset = { activeWheelTimePicker?.dismiss() }
-    channel.handle("show") { args, reply ->
-        val map = args as? Map<*, *>
-        val initial = (map?.get("initialTime") as? String)?.split(":")
-        val interval = (map?.get("minuteInterval") as? Long)?.toInt()
-        val is24Hour = map?.get("is24Hour") as? Boolean ?: true
-        val title = map?.get("title") as? String
-        val confirm = map?.get("confirmText") as? String
-        val cancel = map?.get("cancelText") as? String
-        val localeTag = map?.get("locale") as? String
-        val locale =
-            try {
-                localeTag?.let { Locale.forLanguageTag(it) }
-            } catch (_: Exception) {
-                reply.failure("invalid_arguments", "Expected a valid locale tag")
-                return@handle
-            }
-        val hour = initial?.getOrNull(0)?.toIntOrNull()
-        val minute = initial?.getOrNull(1)?.toIntOrNull()
+    init {
+        WheelTimePickerApiChannel.register(this)
+        val contract = WheelTimePickerApiChannel.contract
+        NativeChannels.channel(contract.name, contract.version).onReset = { active?.dismiss() }
+    }
+
+    override fun show(
+        initialTime: String,
+        minuteInterval: Int,
+        is24Hour: Boolean,
+        locale: String?,
+        title: String,
+        confirmText: String,
+        cancelText: String,
+        looping: Boolean,
+        result: NativeResult<String?>,
+    ) {
+        val initial = initialTime.split(":")
+        val hour = initial.getOrNull(0)?.toIntOrNull()
+        val minute = initial.getOrNull(1)?.toIntOrNull()
         if (
-            initial?.size != 2 ||
+            initial.size != 2 ||
                 hour == null ||
                 minute == null ||
                 hour !in 0..23 ||
                 minute !in 0..59 ||
-                interval == null ||
-                interval !in 1..30 ||
-                60 % interval != 0 ||
-                minute % interval != 0 ||
-                title == null ||
-                confirm == null ||
-                cancel == null
+                minuteInterval !in 1..30 ||
+                60 % minuteInterval != 0 ||
+                minute % minuteInterval != 0
         ) {
-            reply.failure("invalid_arguments", "Expected valid time picker options")
-        } else if (activeWheelTimePicker != null || activity.isFinishing || activity.isDestroyed) {
-            reply.failure(
-                "picker_unavailable",
-                "A picker is already open or the activity is unavailable",
-            )
-        } else {
-            var finished = false
-            fun finish(value: String?) {
-                if (!finished) {
-                    finished = true
-                    activeWheelTimePicker = null
-                    reply.success(value)
-                }
-            }
-            val context = ContextThemeWrapper(activity, android.R.style.Theme_Holo_Light_Dialog)
-            if (locale != null) {
-                context.applyOverrideConfiguration(
-                    Configuration(activity.resources.configuration).apply { setLocale(locale) },
-                )
-            }
-            val wheels =
-                TimeWheels(
-                    context,
-                    hour,
-                    minute,
-                    interval,
-                    is24Hour,
-                    locale ?: context.resources.configuration.locales[0],
-                    map?.get("looping") as? Boolean ?: true,
-                )
-            val dialog =
-                AlertDialog.Builder(context)
-                    .setTitle(title)
-                    .setView(wheels)
-                    .setPositiveButton(confirm) { _, _ -> finish(wheels.time()) }
-                    .setNegativeButton(cancel) { _, _ -> finish(null) }
-                    .create()
-            dialog.setOnCancelListener { finish(null) }
-            dialog.setOnDismissListener { finish(null) }
-            reply.onCancel = { dialog.dismiss() }
-            activeWheelTimePicker = dialog
-            dialog.show()
+            result.failure(NativeChannelException("invalid_arguments", "Expected valid time picker options"))
+            return
         }
+        val tag =
+            try {
+                locale?.let { Locale.forLanguageTag(it) }
+            } catch (_: Exception) {
+                result.failure(NativeChannelException("invalid_arguments", "Expected a valid locale tag"))
+                return
+            }
+        if (active != null || activity.isFinishing || activity.isDestroyed) {
+            result.failure(
+                NativeChannelException(
+                    "picker_unavailable",
+                    "A picker is already open or the activity is unavailable",
+                ),
+            )
+            return
+        }
+        var finished = false
+        fun finish(value: String?) {
+            if (!finished) {
+                finished = true
+                active = null
+                result.success(value)
+            }
+        }
+        val context = ContextThemeWrapper(activity, android.R.style.Theme_Holo_Light_Dialog)
+        if (tag != null) {
+            context.applyOverrideConfiguration(
+                Configuration(activity.resources.configuration).apply { setLocale(tag) },
+            )
+        }
+        val wheels =
+            TimeWheels(
+                context,
+                hour,
+                minute,
+                minuteInterval,
+                is24Hour,
+                tag ?: context.resources.configuration.locales[0],
+                looping,
+            )
+        val dialog =
+            AlertDialog.Builder(context)
+                .setTitle(title)
+                .setView(wheels)
+                .setPositiveButton(confirmText) { _, _ -> finish(wheels.time()) }
+                .setNegativeButton(cancelText) { _, _ -> finish(null) }
+                .create()
+        dialog.setOnCancelListener { finish(null) }
+        dialog.setOnDismissListener { finish(null) }
+        result.onCancel { dialog.dismiss() }
+        active = dialog
+        dialog.show()
     }
-    channel.handle("cancel") { _, reply ->
-        activeWheelTimePicker?.dismiss()
-        reply.success(null)
+
+    override fun cancel(result: NativeResult<Unit>) {
+        active?.dismiss()
+        result.success(Unit)
     }
 }
 

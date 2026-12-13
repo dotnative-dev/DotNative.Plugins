@@ -1,32 +1,54 @@
 import UIKit
 
+/// Implements the generated `WheelTimePickerApi` (Contracts.g.swift, generated from
+/// WheelTimePickerContract.cs). `show` suspends until the dialog finishes; cancelling the Swift
+/// task (C# cancelled the token, or the session was reset) dismisses the dialog.
 @MainActor enum DotNativeWheelTimePickerPlugin {
-  private static var active: NativeTimeDialog?
+  private static var instance: Implementation?
   static func register() {
-    NativeChannels.channel("dotnative.wheeltimepicker").onReset = { active?.cancel() }
-    NativeChannels.channel("dotnative.wheeltimepicker").handle("show") { args, reply in
-      guard let options = TimeOptions(args) else {
-        reply.failure("invalid_arguments", "Expected valid time picker options")
-        return
-      }
+    guard instance == nil else { return }
+    let implementation = Implementation()
+    instance = implementation
+    WheelTimePickerApiChannel.register(implementation)
+    let contract = WheelTimePickerApiChannel.contract
+    NativeChannels.channel(contract.name, version: contract.version).onReset = {
+      implementation.active?.cancel()
+    }
+  }
+
+  @MainActor private final class Implementation: WheelTimePickerApi {
+    var active: NativeTimeDialog?
+
+    func show(
+      initialTime: String, minuteInterval: Int32, is24Hour: Bool, locale: String?, title: String,
+      confirmText: String, cancelText: String, looping: Bool
+    ) async throws -> String? {
+      guard
+        let options = TimeOptions(
+          initialTime: initialTime, interval: Int(minuteInterval), is24Hour: is24Hour,
+          locale: locale, title: title, confirm: confirmText, cancel: cancelText)
+      else { throw ChannelFailure("invalid_arguments", "Expected valid time picker options") }
       guard active == nil, let presenter = NativeChannels.presenter,
         presenter.presentedViewController == nil
-      else {
-        reply.failure("picker_unavailable", "Another dialog is already presented")
-        return
+      else { throw ChannelFailure("picker_unavailable", "Another dialog is already presented") }
+      if Task.isCancelled { return nil }
+      var dialog: NativeTimeDialog?
+      return await withTaskCancellationHandler {
+        await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+          let created = NativeTimeDialog(options: options) { [weak self] time in
+            self?.active = nil
+            continuation.resume(returning: time)
+          }
+          dialog = created
+          active = created
+          presenter.present(created, animated: true)
+        }
+      } onCancel: {
+        Task { @MainActor in dialog?.cancel() }
       }
-      let dialog = NativeTimeDialog(options: options) { time in
-        active = nil
-        reply.success(time.map { .string($0) } ?? .null)
-      }
-      reply.onCancel = { [weak dialog] in dialog?.cancel() }
-      active = dialog
-      presenter.present(dialog, animated: true)
     }
-    NativeChannels.channel("dotnative.wheeltimepicker").handle("cancel") { _, reply in
-      active?.cancel()
-      reply.success(.null)
-    }
+
+    func cancel() async throws { active?.cancel() }
   }
 }
 
@@ -140,52 +162,30 @@ import UIKit
   let title: String
   let confirm: String
   let cancel: String
-  let background: UIColor
-  let foreground: UIColor
-  let font: UIFont
+  // The wire contract carries no colors or font: the dialog always used these defaults.
+  let background = UIColor(red: 246 / 255, green: 246 / 255, blue: 246 / 255, alpha: 1)
+  let foreground = UIColor.black
+  let font = UIFont.systemFont(ofSize: 16)
 
-  init?(_ args: PluginValue) {
-    guard case .map(let map) = args else { return nil }
-    func text(_ key: String) -> String? {
-      if case .string(let value)? = map[key] { return value }
-      return nil
-    }
+  init?(
+    initialTime: String, interval: Int, is24Hour: Bool, locale: String?, title: String,
+    confirm: String, cancel: String
+  ) {
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "HH:mm"
     formatter.isLenient = false
-    guard let initialText = text("initialTime"), let date = formatter.date(from: initialText),
-      let title = text("title"), let confirm = text("confirmText"), let cancel = text("cancelText")
+    guard let date = formatter.date(from: initialTime), (1...30).contains(interval),
+      60 % interval == 0,
+      Calendar(identifier: .gregorian).component(.minute, from: date) % interval == 0
     else { return nil }
-    let interval: Int
-    if case .integer(let value)? = map["minuteInterval"] { interval = Int(value) } else { return nil }
-    guard (1...30).contains(interval), 60 % interval == 0 else { return nil }
-    let calendar = Calendar(identifier: .gregorian)
-    let minute = calendar.component(.minute, from: date)
-    guard minute % interval == 0 else { return nil }
     self.interval = interval
     initial = date
-    if case .bool(let value)? = map["is24Hour"] { is24Hour = value } else { is24Hour = true }
-    locale = text("locale").map { Locale(identifier: $0) }
+    self.is24Hour = is24Hour
+    self.locale = locale.map { Locale(identifier: $0) }
     self.title = title
     self.confirm = confirm
     self.cancel = cancel
-    func color(_ key: String, _ fallback: Int64) -> UIColor {
-      let bits: Int64
-      if case .integer(let value)? = map[key] { bits = value } else { bits = fallback }
-      return UIColor(
-        red: CGFloat((bits >> 16) & 255) / 255, green: CGFloat((bits >> 8) & 255) / 255,
-        blue: CGFloat(bits & 255) / 255, alpha: CGFloat((bits >> 24) & 255) / 255)
-    }
-    background = color("backgroundColor", 0xfff6_f6f6)
-    foreground = color("textColor", 0xff00_0000)
-    let size: CGFloat
-    if case .double(let value)? = map["fontSize"], value.isFinite, value > 0 {
-      size = CGFloat(value)
-    } else {
-      size = 16
-    }
-    font = text("fontFamily").flatMap { UIFont(name: $0, size: size) } ?? .systemFont(ofSize: size)
   }
 }

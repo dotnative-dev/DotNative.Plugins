@@ -117,12 +117,12 @@ public static class TimeWheel
 internal sealed class WheelTimePickerService(
     IOverlayPresenter overlays,
     IUiDispatcher dispatcher,
-    IPlatformChannels channels,
+    IWheelTimePickerApi api,
     PresentationTarget target,
     TimePickerOptions defaults
 ) : IWheelTimePicker
 {
-    private readonly NativeTimeRenderer native = new(channels, defaults);
+    private readonly NativeTimeRenderer native = new(api, defaults);
 
     public Task<TimeOnly?> ShowAsync(
         TimePickerOptions? options = null,
@@ -159,10 +159,11 @@ public static class WheelTimePickerServices
         TimePickerOptions? options = null
     )
     {
+        services.AddWheelTimePickerApi();
         services.TryAddSingleton<IWheelTimePicker>(provider => new WheelTimePickerService(
             provider.GetRequiredService<IOverlayPresenter>(),
             provider.GetRequiredService<IUiDispatcher>(),
-            provider.GetRequiredService<IPlatformChannels>(),
+            provider.GetRequiredService<IWheelTimePickerApi>(),
             provider.GetRequiredService<PresentationTarget>(),
             options ?? new()
         ));

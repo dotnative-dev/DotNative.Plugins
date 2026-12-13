@@ -25,6 +25,7 @@ using var host = new RenderHost(dialog, dispatcher, new Sink());
 host.SetViewport(390, 844);
 host.RenderNow();
 Console.WriteLine("PASS time wheel");
+WireTests.Run();
 
 sealed class PumpDispatcher : IUiDispatcher
 {
