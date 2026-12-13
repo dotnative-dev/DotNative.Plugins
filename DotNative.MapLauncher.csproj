@@ -29,6 +29,21 @@
     <None Remove="README.md;ORIGIN.md;LICENSE" />
     <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Tests" />
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <!--
+    Typed contract (MapLauncherContract.cs): the generator emits the managed client; the native
+    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). Needs a DotNative source checkout (or a
+    DotNative release that ships the generator): the NuGet fallback below does not generate yet.
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

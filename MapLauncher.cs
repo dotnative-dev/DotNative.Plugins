@@ -41,6 +41,7 @@ public static class MapLauncherServices
     public static IServiceCollection AddMapLauncher(
         this IServiceCollection services)
     {
+        services.AddMapLauncherApi();
         services.TryAddSingleton<IMapLauncher, MapLauncherService>();
         return services;
     }
@@ -50,24 +51,11 @@ public static class MapLauncherServices
 // Implementation
 // ─────────────────────────────────────────────────────────────
 
-internal sealed class MapLauncherService(
-    IPlatformChannels channels,
-    PresentationTarget target
-) : IMapLauncher
+internal sealed class MapLauncherService(IMapLauncherApi api, PresentationTarget target)
+    : IMapLauncher
 {
-    private const string ChannelName = "dotnative.map-launcher";
-
     private bool IsDesktop =>
         target.Platform is NativePlatform.Windows or NativePlatform.Linux;
-
-    private Task<object?> InvokeAsync(
-        string method,
-        Dictionary<string, object?>? arguments = null,
-        CancellationToken cancellationToken = default)
-    {
-        return channels.Get(ChannelName)
-            .InvokeAsync(method, arguments, cancellationToken);
-    }
 
     public async Task<IReadOnlyList<InstalledMap>> InstalledMapsAsync(
         CancellationToken cancellationToken = default)
@@ -75,18 +63,11 @@ internal sealed class MapLauncherService(
         if (IsDesktop)
             return [new(MapApp.Google, "Google Maps")];
 
-        var value = await InvokeAsync("installed", cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        if (value is not IEnumerable<object?> items)
-            throw new InvalidDataException("Invalid installed map list.");
+        var items = await api.InstalledAsync(cancellationToken).ConfigureAwait(false);
 
         var maps = new List<InstalledMap>();
-        foreach (var item in items)
+        foreach (var name in items)
         {
-            if (item is not string name)
-                continue;
-
             maps.Add(
                 name switch
                 {
@@ -119,15 +100,11 @@ internal sealed class MapLauncherService(
             return Task.CompletedTask;
         }
 
-        return InvokeAsync(
-            "showMarker",
-            new()
-            {
-                ["map"] = app == MapApp.Apple ? "apple" : "google",
-                ["latitude"] = latitude,
-                ["longitude"] = longitude,
-                ["title"] = title,
-            },
+        return api.ShowMarkerAsync(
+            app == MapApp.Apple ? "apple" : "google",
+            latitude,
+            longitude,
+            title,
             cancellationToken);
     }
 
