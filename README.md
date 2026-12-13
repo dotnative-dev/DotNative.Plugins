@@ -1,7 +1,7 @@
 # DotNative.Composition
 
 Optional first-party managed stores shaped like Riverpod/Provider, built on
-DotNative's existing `ReactiveSource`. Target frameworks: .NET 9 and .NET 10.
+DotNative's existing `ReactiveSource`. Requires .NET 10 SDK; targets net10.0.
 
 This is not Cubit, a native plugin, or a replacement for Microsoft.Extensions.DependencyInjection.
 There are no events, reducers, BlocBuilder, assembly scans, or native targets.
@@ -117,10 +117,9 @@ NuGet package, following the sibling package convention.
 ```sh
 dotnet build -c Release
 dotnet pack -c Release
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests/DotNative.Composition.Tests -f net9.0
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests/DotNative.Composition.Tests -f net10.0
+dotnet run --project tests/DotNative.Composition.Tests
 ```
 
-.NET 10 SDK builds both frameworks; .NET 9 SDK builds only net9.0. Tests use a
+.NET 10 SDK is required. Tests use a
 queued UI dispatcher and the real RenderHost with a no-op command transport.
 This repository contains the package and its tests, independently of the framework.
