@@ -2,7 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="dotnative.local.props" Condition="Exists('dotnative.local.props')" />
   <PropertyGroup>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.0-preview.2</Version>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>14</LangVersion>
     <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">$(MSBuildThisFileDirectory)../dotNative</DotNativeSourceRoot>
@@ -29,7 +29,7 @@
     </AssemblyAttribute>
     <Compile Remove="tests/**/*.cs" />
     <None Remove="tests/**/*" />
-    <PackageReference Include="DotNative" Version="0.1.0-preview.10" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
+    <PackageReference Include="DotNative" Version="0.1.0-beta.6" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
   </ItemGroup>
   <!--
     Typed contract (WheelTimePickerContract.cs): the generator emits the managed client; the native
