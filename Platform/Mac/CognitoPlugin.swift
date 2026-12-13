@@ -1,7 +1,7 @@
 import AuthenticationServices
 import AppKit
 
-/// Implements the generated `CognitoHostedUiApi` (see Contracts.g.swift, generated from
+/// Implements the generated `CognitoHostedUiApi` (see DotNative.Cognito.Contracts.g.swift, generated from
 /// CognitoHostedUiContract.cs). Presentation and replies run on the main actor.
 @MainActor final class CognitoPlugin: CognitoHostedUiApi {
     private static var instance: CognitoPlugin?

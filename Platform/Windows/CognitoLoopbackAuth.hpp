@@ -34,7 +34,7 @@
 extern char **environ;
 #endif
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.Cognito.Contracts.g.hpp"
 #include <algorithm>
 #include <cctype>
 #include <atomic>
@@ -222,7 +222,7 @@ inline bool HandleClient(Socket client, const Redirect &redirect, const std::ato
   return true;
 }
 
-/// Implements the generated CognitoHostedUiApi (Contracts.g.hpp, generated from CognitoHostedUiContract.cs).
+/// Implements the generated CognitoHostedUiApi (DotNative.Cognito.Contracts.g.hpp, generated from CognitoHostedUiContract.cs).
 /// The listener runs on its own thread and completes the request from there.
 class HostedUi final : public DotNative::Cognito::CognitoHostedUiApi {
   std::shared_ptr<State> state_;

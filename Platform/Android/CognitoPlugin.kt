@@ -9,7 +9,7 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Implements the generated [CognitoHostedUiApi] (Contracts.g.kt, generated from
+ * Implements the generated [CognitoHostedUiApi] (DotNative.Cognito.Contracts.g.kt, generated from
  * CognitoHostedUiContract.cs). Requests arrive on the main looper.
  */
 private class CognitoHostedUiPlugin(private val activity: Activity) : CognitoHostedUiApi {

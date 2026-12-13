@@ -27,7 +27,7 @@ var tokens = await services.GetRequiredService<ICognitoHostedUi>()
 | Windows | Default browser (`ShellExecute`); loopback redirect, see below |
 | Linux | Default browser (`xdg-open`); loopback redirect, see below |
 
-The channel is a typed contract (`CognitoHostedUiContract.cs`, channel `dotnative.cognito` v1) and the native protocol sources `Platform/*/Contracts.g.*` are generated with `dotnative plugin generate`. The contract generator ships with the next DotNative release; until then build against a local DotNative checkout (`-p:DotNativeSourceRoot=...`), the `DotNative` package reference stays on `0.1.0-preview.10`.
+The channel is a typed contract (`CognitoHostedUiContract.cs`, channel `dotnative.cognito` v1) and the native protocol sources `Platform/*/DotNative.Cognito.Contracts.g.*` are generated with `dotnative plugin generate`. The contract generator ships with the next DotNative release; until then build against a local DotNative checkout (`-p:DotNativeSourceRoot=...`), the `DotNative` package reference stays on `0.1.0-preview.10`.
 
 ### Windows and Linux
 
