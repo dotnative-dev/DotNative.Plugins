@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFrameworks>net9.0;net10.0</TargetFrameworks><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>DotNative.Preferences.Tests</AssemblyName></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>DotNative.Preferences.Tests</AssemblyName></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../DotNative.Preferences.csproj" /></ItemGroup>
 </Project>

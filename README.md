@@ -37,19 +37,7 @@ The getter calls `GetRequiredService<IPreferences>()` on every access, preservin
 DI lifetimes and the usual missing-registration error. Register the plugin with
 `AddPreferences(...)` before building the provider.
 
-A `net10.0` application uses the property syntax with C# 14 or later. A
-`net9.0` application uses only the method equivalent:
-
-```csharp
-var plugin = services.Preferences();
-```
-
-The package contains separate `net9.0` and `net10.0` assemblies. NuGet selects
-the assembly matching the application target framework. `NET10_0_OR_GREATER`
-selects the property; the `#else` branch selects the method.
-
-Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
-builds only `net9.0`; it does not produce the .NET 10 assembly.
+Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 
 ## Typed channel contract
 
@@ -94,7 +82,6 @@ Managed tests (`tests/Managed`) cover file storage and the typed channel against
 
 ```sh
 dotnet run --project tests/Managed -f net10.0 -p:DotNativeSourceRoot=../dotNative
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests/Managed -f net9.0 -p:DotNativeSourceRoot=../dotNative
 ```
 
 `tests/native/desktop/preferences-host-test.cpp` drives the Windows/Linux implementation through the generated glue (also run on Windows 11 ARM64 with MSVC).
