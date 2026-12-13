@@ -1,6 +1,6 @@
 import UIKit
 
-/// Implements the generated `WheelTimePickerApi` (Contracts.g.swift, generated from
+/// Implements the generated `WheelTimePickerApi` (DotNative.WheelTimePicker.Contracts.g.swift, generated from
 /// WheelTimePickerContract.cs). `show` suspends until the dialog finishes; cancelling the Swift
 /// task (C# cancelled the token, or the session was reset) dismisses the dialog.
 @MainActor enum DotNativeWheelTimePickerPlugin {

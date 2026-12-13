@@ -40,8 +40,8 @@ generated for it.
 ## Typed channel contract
 
 The native channel `dotnative.wheeltimepicker` is declared in
-`WheelTimePickerContract.cs`. `Platform/iOS/Contracts.g.swift`,
-`Platform/Android/Contracts.g.kt` and `dotnative/contracts.lock` come from
+`WheelTimePickerContract.cs`. `Platform/iOS/DotNative.WheelTimePicker.Contracts.g.swift`,
+`Platform/Android/DotNative.WheelTimePicker.Contracts.g.kt` and `dotnative/contracts.lock` come from
 `dotnative plugin generate` and are committed. The wire protocol is unchanged, so
 older natives and newer C# (and the reverse) keep working. The generator ships in
 the `DotNative` NuGet package after `0.1.0-preview.10`; until then build against a

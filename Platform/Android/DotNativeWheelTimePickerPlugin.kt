@@ -12,7 +12,7 @@ import java.text.DateFormatSymbols
 import java.util.Locale
 
 /**
- * Implements the generated [WheelTimePickerApi] (Contracts.g.kt, generated from
+ * Implements the generated [WheelTimePickerApi] (DotNative.WheelTimePicker.Contracts.g.kt, generated from
  * WheelTimePickerContract.cs). Requests arrive on the main looper; cancelling the C# token runs
  * the [NativeResult.onCancel] hook, which dismisses the dialog.
  */

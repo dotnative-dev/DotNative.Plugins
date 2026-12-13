@@ -33,7 +33,7 @@
   </ItemGroup>
   <!--
     Typed contract (WheelTimePickerContract.cs): the generator emits the managed client; the native
-    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    sources Platform/*/DotNative.WheelTimePicker.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
     generate' and are checked at build time (DNCH100). The NuGet fallback above only carries the
     generator from the next DotNative release on.
   -->

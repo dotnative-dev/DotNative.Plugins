@@ -5,7 +5,7 @@ namespace DotNative.WheelTimePicker;
 /// <summary>
 /// The wire contract of <c>dotnative.wheeltimepicker</c>: the method names and argument and result
 /// shapes of the original untyped protocol, byte for byte. The native sources in
-/// <c>Platform/*/Contracts.g.*</c> are generated from this file with <c>dotnative plugin generate</c>.
+/// <c>Platform/*/DotNative.WheelTimePicker.Contracts.g.*</c> are generated from this file with <c>dotnative plugin generate</c>.
 /// </summary>
 [NativeChannel("dotnative.wheeltimepicker", Version = 1)]
 internal interface IWheelTimePickerApi
