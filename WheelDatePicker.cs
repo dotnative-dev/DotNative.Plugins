@@ -131,13 +131,8 @@ public static class WheelDatePickerServices
 
 public static class WheelDatePickerServiceProviderExtensions
 {
-#if NET10_0_OR_GREATER
     extension(IServiceProvider services)
     {
         public IWheelDatePicker WheelDatePicker => services.GetRequiredService<IWheelDatePicker>();
     }
-#else
-    public static IWheelDatePicker WheelDatePicker(this IServiceProvider services) =>
-        services.GetRequiredService<IWheelDatePicker>();
-#endif
 }

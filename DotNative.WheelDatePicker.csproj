@@ -3,9 +3,8 @@
   <Import Project="dotnative.local.props" Condition="Exists('dotnative.local.props')" />
   <PropertyGroup>
     <Version>0.1.0-preview.1</Version>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <TargetFrameworks Condition="$([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '10.0.100'))">net9.0</TargetFrameworks>
-    <LangVersion Condition="'$(TargetFramework)' == 'net10.0'">14</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
     <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">$(MSBuildThisFileDirectory)../dotNative</DotNativeSourceRoot>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

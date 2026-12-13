@@ -26,9 +26,8 @@ Dismissal returns null. Invalid bounds throw before opening a dialog. Dates are
 calendar dates, without a time zone. Calls through one service are serialized;
 only one dialog per native plugin can be open. Cancellation dismisses the dialog.
 
-On net10.0 and later, `services.WheelDatePicker` is an extension property.
-On net9.0, use `services.WheelDatePicker()`. The APIs are mutually exclusive.
-The .NET 9 SDK builds only net9.0; the .NET 10 SDK also builds net10.0 with C# 14.
+`services.WheelDatePicker` is a C# 14 extension property.
+Requires .NET 10 SDK; targets net10.0.
 
 ## Locale
 
