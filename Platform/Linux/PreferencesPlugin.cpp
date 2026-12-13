@@ -1,6 +1,6 @@
 #include <DotNativePlugins.hpp>
 
-#include "Contracts.g.hpp"
+#include "DotNative.Preferences.Contracts.g.hpp"
 #include "NativePreferencesStore.hpp"
 
 #include <memory>
@@ -9,7 +9,7 @@
 namespace {
 using namespace dotnative_preferences;
 
-// Implements the generated PreferencesApi (Contracts.g.hpp, generated from
+// Implements the generated PreferencesApi (DotNative.Preferences.Contracts.g.hpp, generated from
 // PreferencesContract.cs). Reads are synchronous lookups; writes replace the file atomically
 // (NativePreferencesStore.hpp) and complete before returning.
 class Preferences final : public DotNative::Preferences::PreferencesApi {

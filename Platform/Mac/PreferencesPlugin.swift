@@ -1,6 +1,6 @@
 import Foundation
 
-/// Implements the generated `PreferencesApi` (see Contracts.g.swift, generated from
+/// Implements the generated `PreferencesApi` (see DotNative.Preferences.Contracts.g.swift, generated from
 /// PreferencesContract.cs). Values live in a per-application `UserDefaults` suite as JSON
 /// `{type, value}` data, so a read can tell which type was stored. iOS and macOS share this file.
 @MainActor final class PreferencesPlugin: PreferencesApi {

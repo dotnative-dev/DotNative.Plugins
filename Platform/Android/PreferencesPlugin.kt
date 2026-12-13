@@ -5,7 +5,7 @@ import android.content.Context
 import android.util.Base64
 
 /**
- * Implements the generated `PreferencesApi` (see Contracts.g.kt, generated from
+ * Implements the generated `PreferencesApi` (see DotNative.Preferences.Contracts.g.kt, generated from
  * PreferencesContract.cs). Each value is stored as the Base64 of its plugin codec bytes in a
  * per-application SharedPreferences file, so the type of a stored value is recoverable.
  */

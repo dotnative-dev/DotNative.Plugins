@@ -42,7 +42,7 @@ Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 ## Typed channel contract
 
 `dotnative.preferences` (version 1) is declared in `PreferencesContract.cs`; the Swift, Kotlin
-and C++ protocols in `Platform/*/Contracts.g.*` and `dotnative/contracts.lock` are generated
+and C++ protocols in `Platform/*/DotNative.Preferences.Contracts.g.*` and `dotnative/contracts.lock` are generated
 with `dotnative plugin generate --project .` (`--check` verifies them). Reads
 (`getString`, `getBool`, `getInteger`, `getDouble`, `getStringList`, `contains`) are synchronous
 native methods; `set*`, `remove` and `clear` are asynchronous. The public `IPreferences` API is unchanged.
