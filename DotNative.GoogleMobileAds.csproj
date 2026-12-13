@@ -32,7 +32,7 @@
   </ItemGroup>
   <!--
     Typed contracts (AdsContracts.cs): the generator emits the managed clients; the native sources
-    Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'
+    Platform/*/DotNative.GoogleMobileAds.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'
     and are checked at build time (DNCH100). Until a DotNative release ships the generator in the
     NuGet package, building needs a DotNative source checkout (DotNativeSourceRoot).
   -->

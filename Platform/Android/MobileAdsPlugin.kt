@@ -16,7 +16,7 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 
 /**
- * Implements the generated [AdsApi] (Contracts.g.kt, generated from AdsContracts.cs). Requests
+ * Implements the generated [AdsApi] (DotNative.GoogleMobileAds.Contracts.g.kt, generated from AdsContracts.cs). Requests
  * arrive on the main looper and the Google SDK calls back on it.
  */
 class MobileAdsPlugin(private val activity: Activity) : AdsApi {

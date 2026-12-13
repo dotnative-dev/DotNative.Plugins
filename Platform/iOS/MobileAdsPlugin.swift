@@ -1,7 +1,7 @@
 import GoogleMobileAds
 import UIKit
 
-/// Implements the generated `AdsApi` (see Contracts.g.swift, generated from AdsContracts.cs).
+/// Implements the generated `AdsApi` (see DotNative.GoogleMobileAds.Contracts.g.swift, generated from AdsContracts.cs).
 /// Requests run on the main actor; the Google SDK calls back on the main thread.
 @MainActor final class MobileAdsPlugin: AdsApi {
     private static var instance: MobileAdsPlugin?

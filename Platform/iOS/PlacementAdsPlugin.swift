@@ -47,7 +47,7 @@ private func registerAdsView(
 @MainActor private protocol FailablePending: AnyObject { func fail(_ error: Error) }
 extension Pending: FailablePending {}
 
-/// Implements the generated `AdsPlacementsApi` (see Contracts.g.swift, generated from
+/// Implements the generated `AdsPlacementsApi` (see DotNative.GoogleMobileAds.Contracts.g.swift, generated from
 /// AdsContracts.cs). Requests and SDK callbacks run on the main actor. The banner platform views
 /// (`dotnative.ads.banner.N`) are registered by hand below: they are not part of the contract.
 @MainActor final class PlacementAdsPlugin: AdsPlacementsApi {

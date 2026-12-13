@@ -12,7 +12,7 @@ import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.*
 
 /**
- * Implements the generated [AdsPlacementsApi] (Contracts.g.kt, generated from AdsContracts.cs).
+ * Implements the generated [AdsPlacementsApi] (DotNative.GoogleMobileAds.Contracts.g.kt, generated from AdsContracts.cs).
  * Requests and Google SDK callbacks run on the main looper. The banner platform views
  * (`dotnative.ads.banner.N`) are registered here by hand: they are not part of the contract.
  */
