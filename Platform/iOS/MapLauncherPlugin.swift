@@ -1,7 +1,7 @@
 import MapKit
 import UIKit
 
-/// Implements the generated `MapLauncherApi` (see Contracts.g.swift, generated from
+/// Implements the generated `MapLauncherApi` (see DotNative.MapLauncher.Contracts.g.swift, generated from
 /// MapLauncherContract.cs).
 @MainActor final class MapLauncherPlugin: MapLauncherApi {
     private static var instance: MapLauncherPlugin?

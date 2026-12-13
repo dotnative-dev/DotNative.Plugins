@@ -33,7 +33,7 @@
   </ItemGroup>
   <!--
     Typed contract (MapLauncherContract.cs): the generator emits the managed client; the native
-    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    sources Platform/*/DotNative.MapLauncher.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
     generate' and are checked at build time (DNCH100). Needs a DotNative source checkout (or a
     DotNative release that ships the generator): the NuGet fallback below does not generate yet.
   -->

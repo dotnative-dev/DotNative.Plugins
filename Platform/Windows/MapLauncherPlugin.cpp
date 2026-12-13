@@ -2,14 +2,14 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <DotNativePlugins.hpp>
-#include "Contracts.g.hpp"
+#include "DotNative.MapLauncher.Contracts.g.hpp"
 #include "MapLauncherUrl.hpp"
 #include <memory>
 #include <string>
 #pragma comment(lib, "shell32.lib")
 
 namespace {
-// Implements the generated MapLauncherApi (Contracts.g.hpp, generated from MapLauncherContract.cs).
+// Implements the generated MapLauncherApi (DotNative.MapLauncher.Contracts.g.hpp, generated from MapLauncherContract.cs).
 // Windows has no Apple Maps; Google Maps opens as a web URL in the default browser.
 class Launcher final : public DotNative::MapLauncher::MapLauncherApi {
 public:

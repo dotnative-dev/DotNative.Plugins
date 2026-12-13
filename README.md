@@ -26,7 +26,7 @@ the provider. `services.MapLauncher` is a C# 14 property. Requires .NET 10 SDK; 
 ## Typed channel contract
 
 The `dotnative.map-launcher` channel is declared in `MapLauncherContract.cs`.
-`Platform/*/Contracts.g.*` and `dotnative/contracts.lock` are generated from it
+`Platform/*/DotNative.MapLauncher.Contracts.g.*` and `dotnative/contracts.lock` are generated from it
 with `dotnative plugin generate --project .` and must be committed; the build
 fails with DNCH100 when they are stale. The wire protocol is unchanged from the
 earlier hand-written handlers (`installed`, `showMarker`).

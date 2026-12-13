@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 
-/** Implements the generated [MapLauncherApi] (Contracts.g.kt, generated from MapLauncherContract.cs). */
+/** Implements the generated [MapLauncherApi] (DotNative.MapLauncher.Contracts.g.kt, generated from MapLauncherContract.cs). */
 class MapLauncherPlugin(private val activity: Activity) : MapLauncherApi {
     init {
         MapLauncherApiChannel.register(this)
