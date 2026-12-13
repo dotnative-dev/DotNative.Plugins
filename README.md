@@ -22,8 +22,7 @@ Windows, Linux and macOS skip the SDK.
 
 ## Service access
 
-`services.AdMobAds` is the C# 14 property on `net10.0`.
-`services.AdMobAds()` is the method on `net9.0`.
+`services.AdMobAds` is a C# 14 property. Requires .NET 10 SDK; targets `net10.0`.
 
 `AddAdMobAds` accepts either `AdMobAdsOptions` or a factory taking the presentation
 target for different Android/iOS app IDs. `IAdMobAds` is the explicitly named
@@ -68,7 +67,7 @@ if (state.CanRequestAds)
 await consent.ShowPrivacyOptionsAsync(token);
 ```
 
-`GetStatusAsync` rechecks UMP status. Native load/show methods reject requests without configuration, updated UMP consent, `CanRequestAds` and explicit initialization. Consent errors and unavailability propagate; no implicit approval is returned. `services.PlacementAds` / `services.AdConsent` are net10 accessors, with methods on net9.
+`GetStatusAsync` rechecks UMP status. Native load/show methods reject requests without configuration, updated UMP consent, `CanRequestAds` and explicit initialization. Consent errors and unavailability propagate; no implicit approval is returned. `services.PlacementAds` / `services.AdConsent` are C# 14 accessors.
 
 `LoadAppOpenAdAsync` returns `IAppOpenAd` with LoadedAt, a single-use ShowAsync and DisposeAsync. Show completes on SDK dismissal/failure, expires after four hours and disposes the handle. Banner disposal destroys/detaches its native view; cancelled loads discard late callbacks. Multiple banners own independent slots (maximum 16); app-open cache has a four-handle bound. Load errors are retryable by making a new request. The application owns timeouts, visible loading/error/retry UI and placement lifetime.
 
@@ -94,7 +93,6 @@ This preview requires the DotNative host's `PlatformView`, native view registry 
 
 ```sh
 dotnet run --project tests -f net10.0 --artifacts-path /tmp/ads-tests
-DOTNET_ROLL_FORWARD=Major dotnet run --project tests -f net9.0 --artifacts-path /tmp/ads-tests
 ```
 
 Tests cover configuration/consent, validation, native view identity, cancellation packets, late-result cleanup, app-open single use and disposal retry. Android sources compile against the actual Google SDK; Swift sources typecheck against the actual iOS frameworks. Native test harness details are in `tests/native/README.md`. Live UMP messages/ad fill and physical-device presentation need a configured test application; compilation and boundary tests are not claims of live-ad validation.
