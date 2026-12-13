@@ -84,8 +84,8 @@ attached to a later crash. A screen injects only the product it uses.
 
 On `net10.0` the C# 14 properties are `services.FirebaseApp`,
 `services.FirebaseAnalytics`, `services.FirebaseCrashlytics`,
-`services.FirebaseMessaging`, and `services.FirebaseRemoteConfig`. On `net9.0`
-those names are methods.
+`services.FirebaseMessaging`, and `services.FirebaseRemoteConfig`.
+Requires .NET 10 SDK; targets `net10.0`.
 
 Configuration belongs at registration. The target factory allows iOS, Android and
 macOS options to be selected in the application's composition root, and is not
