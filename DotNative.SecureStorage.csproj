@@ -45,7 +45,7 @@
   </ItemGroup>
   <!--
     Typed contract (SecureStorageContract.cs): the generator emits the managed client; the native
-    sources Platform/*/Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    sources Platform/*/DotNative.SecureStorage.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
     generate' and are checked at build time (DNCH100). The NuGet fallback (PackageReference
     DotNative) gains the generator with the next DotNative release.
   -->

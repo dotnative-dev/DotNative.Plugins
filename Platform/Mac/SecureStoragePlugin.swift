@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Implements the generated `SecureStorageApi` (Contracts.g.swift, generated from
+/// Implements the generated `SecureStorageApi` (DotNative.SecureStorage.Contracts.g.swift, generated from
 /// SecureStorageContract.cs). Requests arrive on the main actor; Keychain calls run on the
 /// `KeychainWorker` actor so the UI thread is never blocked. This is the desktop (macOS)
 /// flavour; the iOS one uses a different service name and accessibility class.

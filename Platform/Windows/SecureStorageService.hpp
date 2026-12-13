@@ -2,7 +2,7 @@
 // SecureStorageApi on top of a small synchronous Backend. Validation and error mapping live
 // here; the Backend talks to the OS credential store.
 #pragma once
-#include "Contracts.g.hpp"
+#include "DotNative.SecureStorage.Contracts.g.hpp"
 #include <condition_variable>
 #include <deque>
 #include <functional>

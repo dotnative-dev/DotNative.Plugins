@@ -38,7 +38,7 @@ Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`. macOS Keychai
 ## Typed channel contract
 
 The mobile channel (`dotnative.secure-storage`, version 1) is declared in `SecureStorageContract.cs`
-and the native protocol, codecs and registration in `Platform/*/Contracts.g.*` are generated with
+and the native protocol, codecs and registration in `Platform/*/DotNative.SecureStorage.Contracts.g.*` are generated with
 `dotnative plugin generate` (check with `--check`; the lock is `dotnative/contracts.lock`). The wire
 method names and argument shapes are those of the original untyped protocol. Building the contract
 needs a DotNative checkout that contains the generator (`-p:DotNativeSourceRoot=...`); the

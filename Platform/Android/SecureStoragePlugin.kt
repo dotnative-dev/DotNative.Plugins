@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * Implements the generated [SecureStorageApi] (Contracts.g.kt, generated from
+ * Implements the generated [SecureStorageApi] (DotNative.SecureStorage.Contracts.g.kt, generated from
  * SecureStorageContract.cs). Requests arrive on the main looper; the DataStore and Tink work runs
  * on an IO coroutine and completes the [NativeResult] from there (the SDK marshals the reply back
  * to the main looper).
