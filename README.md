@@ -72,3 +72,7 @@ selects the property; the `#else` branch selects the method.
 
 Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
 builds only `net9.0`; it does not produce the .NET 10 assembly.
+
+### Local paths on desktop
+
+On macOS, Windows and Linux, use `await picker.PickFilePathAsync(token)` for an existing local file or `await picker.PickFolderAsync(token)` for an existing directory. Dismissing either dialog returns null. These methods do not create a stream handle or persist access grants. Providers without local path support throw `NotSupportedException`.

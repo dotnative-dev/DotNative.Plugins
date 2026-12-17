@@ -23,8 +23,8 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
         state->picking = false;
         state->files.Reset();
     };
-    channel.Handle("pick", [state](const dotnative::Value &args,
-                                   std::shared_ptr<dotnative::Reply> reply) {
+    auto show = [state](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply, bool local) {
+        const bool folder = local && args.As<bool>();
         if (state->picking) {
             reply->Error("busy", "A file picker is already open.");
             return;
@@ -34,7 +34,7 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
             return;
         }
         state->picking = true;
-        state->operation = std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
+        state->operation = local ? 0 : std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
         auto finish = [state, reply] {
             state->picking = false;
             state->operation = 0;
@@ -54,9 +54,9 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
             FILEOPENDIALOGOPTIONS options{};
             hr = dialog->GetOptions(&options);
             if (SUCCEEDED(hr))
-                hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+                hr = dialog->SetOptions(options | FOS_FORCEFILESYSTEM | (folder ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
             if (SUCCEEDED(hr))
-                hr = dialog->SetTitle(L"Select a file");
+                hr = dialog->SetTitle(folder ? L"Select folder" : L"Select a file");
             if (SUCCEEDED(hr))
                 hr = dialog->Show(state->parent);
             if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
@@ -70,7 +70,8 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
                     hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
                 if (SUCCEEDED(hr) && path) {
                     try {
-                        reply->Success(state->files.Add(std::filesystem::path(path)));
+                        if (local) reply->Success(std::filesystem::path(path).u8string());
+                        else reply->Success(state->files.Add(std::filesystem::path(path)));
                     } catch (const std::exception &e) {
                         reply->Error("file_access_failed", e.what());
                     }
@@ -93,7 +94,15 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
         }
         if (uninit)
             CoUninitialize();
+    };
+    channel.Handle("pick", [show](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
+        show(args, reply, false);
     });
+    registrar.Channel("dotnative.file-picker.paths").Handle("choose",
+        [show](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
+            show(args, reply, true);
+        });
+
     channel.Handle("cancelPick",
                    [state](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
                        const auto operation =

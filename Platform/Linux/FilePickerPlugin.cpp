@@ -9,6 +9,7 @@ struct Pick {
     std::shared_ptr<State> state;
     GtkFileChooserNative *dialog;
     int64_t operation;
+    bool local;
     std::shared_ptr<dotnative::Reply> reply;
 };
 struct State {
@@ -27,7 +28,8 @@ void Finish(Pick *pick, int response) {
             char *path = file ? g_file_get_path(file) : nullptr;
             if (path) {
                 try {
-                    reply->Success(state->files.Add(std::filesystem::path(path)));
+                    if (pick->local) reply->Success(std::string(path));
+                    else reply->Success(state->files.Add(std::filesystem::path(path)));
                 } catch (const std::exception &e) {
                     reply->Error("file_access_failed", e.what());
                 }
@@ -60,8 +62,8 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
         }
         state->files.Reset();
     };
-    channel.Handle("pick", [state](const dotnative::Value &args,
-                                   std::shared_ptr<dotnative::Reply> reply) {
+    auto show = [state](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply, bool local) {
+        const bool folder = local && args.As<bool>();
         if (state->active) {
             reply->Error("busy", "A file picker is already open.");
             return;
@@ -70,12 +72,12 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
             reply->Error("unavailable", "No active desktop window.");
             return;
         }
-        int64_t operation =
+        int64_t operation = local ? 0 :
             std::get<int64_t>(args.As<dotnative::Value::Map>().at("operation").data);
-        auto *dialog = gtk_file_chooser_native_new("Select a file", state->parent,
-                                                   GTK_FILE_CHOOSER_ACTION_OPEN, "Open", "Cancel");
+        auto *dialog = gtk_file_chooser_native_new(folder ? "Select folder" : "Select a file", state->parent,
+                                                   folder ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER : GTK_FILE_CHOOSER_ACTION_OPEN, "Open", "Cancel");
         gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), FALSE);
-        auto *pick = new Pick{state, dialog, operation, reply};
+        auto *pick = new Pick{state, dialog, operation, local, reply};
         state->active = pick;
         reply->OnCancel = [state, pick] {
             if (state->active == pick) {
@@ -87,7 +89,15 @@ void FilePickerPlugin(const dotnative::PluginRegistrar &registrar) {
         g_signal_connect_data(dialog, "response", G_CALLBACK(Response), pick, DestroyPick,
                               G_CONNECT_DEFAULT);
         gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
+    };
+    channel.Handle("pick", [show](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
+        show(args, reply, false);
     });
+    registrar.Channel("dotnative.file-picker.paths").Handle("choose",
+        [show](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
+            show(args, reply, true);
+        });
+
     channel.Handle("cancelPick",
                    [state](const dotnative::Value &args, std::shared_ptr<dotnative::Reply> reply) {
                        const auto operation =

@@ -18,6 +18,9 @@ import AppKit
         channel.onReset = {
             [self] in files.reset()
         }
+        NativeChannels.channel("dotnative.file-picker.paths").handle("choose") {
+            [self] args, reply in pick(args, reply, local: true)
+        }
         channel.handle("pick") {
             [self] args, reply in pick(args, reply)
         }
@@ -54,7 +57,7 @@ import AppKit
         }
     }
 
-    private func pick(_ args: PluginValue, _ reply: PluginReply) {
+    private func pick(_ args: PluginValue, _ reply: PluginReply, local: Bool = false) {
         guard pending == nil else {
             reply.failure("busy", "A picker is already open.")
             return
@@ -66,8 +69,10 @@ import AppKit
         pending = reply
         operation = args.fields["operation"]?.integer
         let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
+        let folder: Bool
+        if case .bool(true) = args { folder = local } else { folder = false }
+        panel.canChooseFiles = !folder
+        panel.canChooseDirectories = folder
         panel.allowsMultipleSelection = false
         panel.resolvesAliases = true
         picker = panel
@@ -88,6 +93,10 @@ import AppKit
             self.picker = nil
             guard response == .OK, let url = panel.url else {
                 reply.success()
+                return
+            }
+            if local {
+                reply.success(.string(url.path))
                 return
             }
             self.files.register(url) {

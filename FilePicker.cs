@@ -6,6 +6,14 @@ namespace DotNative.FilePicker;
 
 public interface IFilePicker
 {
+    /// <summary>Desktop only. Returns a local file path, or null on dismissal.</summary>
+    Task<string?> PickFilePathAsync(CancellationToken cancellationToken = default) =>
+        throw new PlatformNotSupportedException();
+
+    /// <summary>Desktop only. Returns a local directory path, or null on dismissal.</summary>
+    Task<string?> PickFolderAsync(CancellationToken cancellationToken = default) =>
+        throw new PlatformNotSupportedException();
+
     Task<PickedFile?> PickAsync(CancellationToken cancellationToken = default);
 }
 
@@ -21,6 +29,31 @@ public static class FilePickerServices
 internal sealed class ChannelFilePicker(IPlatformChannels channels) : IFilePicker
 {
     private static long _operation;
+
+    public Task<string?> PickFilePathAsync(CancellationToken cancellationToken = default) =>
+        PickPath(false, cancellationToken);
+
+    public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default) =>
+        PickPath(true, cancellationToken);
+
+    private async Task<string?> PickPath(bool folder, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (
+            channels is null
+            || !(
+                OperatingSystem.IsWindows()
+                || OperatingSystem.IsMacOS()
+                || OperatingSystem.IsLinux()
+            )
+        )
+            throw new PlatformNotSupportedException("Local paths require a desktop file picker.");
+        var path = await channels
+            .Get("dotnative.file-picker.paths")
+            .InvokeAsync("choose", folder, token)
+            .ConfigureAwait(false);
+        return (string?)path;
+    }
 
     public async Task<PickedFile?> PickAsync(CancellationToken cancellationToken = default)
     {
