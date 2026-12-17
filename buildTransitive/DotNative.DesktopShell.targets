@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Mac/*.swift" />
+    <DotNativePluginEntry Include="DesktopShellPlugin" />
+  </ItemGroup>
+</Project>
