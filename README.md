@@ -9,11 +9,15 @@ byte[]? jpeg = await services.Camera.CapturePhotoAsync();
 
 Android uses the installed camera app and returns its JPEG thumbnail; iOS uses
 the system camera picker and returns a resized JPEG (up to 512 px on the long
-edge). Cancellation returns `null`. This first release does not expose a live
+edge). This first release does not expose a live
 preview, video capture, flash/focus controls or camera switching. A live inline
 preview needs native-view support in DotNative's renderer. iOS apps must include
 `NSCameraUsageDescription`. The Android implementation relies on an installed
 camera app. Windows/macOS/Linux are not implemented.
+
+Dismiss the picker to return `null`. Passing a cancelled token raises
+`OperationCanceledException`. A second capture while the picker is open
+fails with the `busy` code.
 
 ## Service access
 
@@ -32,3 +36,11 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
+
+## Native contract
+
+The package includes generated Swift and Kotlin bindings. After changing the
+C# channel interface, run `dotnative plugin generate --project .` and commit
+both bindings with `dotnative/contracts.lock`. Run `bash tests/pack.sh` to
+check their hashes in the package. In a consuming app, run `dotnet restore`
+after adding or updating the package, then rebuild the native app.

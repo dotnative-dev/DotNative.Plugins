@@ -2,61 +2,54 @@ import Foundation
 import UIKit
 
 @MainActor
-final class CameraPlugin: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate
+final class CameraPlugin: NSObject, CameraApi, UIImagePickerControllerDelegate,
+    UINavigationControllerDelegate
 {
-    private static var instance: CameraPlugin?
-    static func register() {
-        if instance == nil {
-            instance = CameraPlugin()
-        }
-    }
+    private static let instance = CameraPlugin()
+    static func register() { CameraApiChannel.register(instance) }
     private var picker: UIImagePickerController?
-    private var pending: PluginReply?
-    private override init() {
-        super.init()
-        let channel = NativeChannels.channel("dotnative.camera")
-        channel.onReset = {
-            [weak self] in self?.finish(nil)
+    private var pending: CheckedContinuation<Data?, Error>?
+    private var request: UUID?
+
+    func capturePhoto() async throws -> Data? {
+        try Task.checkCancellation()
+        guard pending == nil else {
+            throw ChannelFailure("busy", "A camera capture is already open")
         }
-        channel.handle("capturePhoto") {
-            [weak self] _, reply in
-            guard let self else {
-                reply.failure("unavailable", "Camera plugin is unavailable")
-                return
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            throw ChannelFailure("unavailable", "Camera is unavailable on this device")
+        }
+        guard let presenter = NativeChannels.presenter else {
+            throw ChannelFailure("unavailable", "No active view controller is available")
+        }
+        let id = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let picker = UIImagePickerController()
+                picker.sourceType = .camera
+                picker.delegate = self
+                picker.cameraCaptureMode = .photo
+                self.request = id
+                self.picker = picker
+                self.pending = continuation
+                presenter.present(picker, animated: true)
             }
-            guard self.pending == nil else {
-                reply.failure("busy", "A camera capture is already open")
-                return
+        } onCancel: {
+            Task { @MainActor in
+                if self.request == id { self.finish(nil, cancelled: true) }
             }
-            guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-                reply.failure("unavailable", "Camera is unavailable on this device")
-                return
-            }
-            guard let presenter = NativeChannels.presenter else {
-                reply.failure("unavailable", "No active view controller is available")
-                return
-            }
-            let picker = UIImagePickerController()
-            picker.sourceType = .camera
-            picker.delegate = self
-            picker.cameraCaptureMode = .photo
-            self.picker = picker
-            self.pending = reply
-            reply.onCancel = {
-                [weak self] in self?.finish(nil)
-            }
-            presenter.present(picker, animated: true)
         }
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-        finish(nil)
+        if self.picker === picker { finish(nil) }
     }
 
     func imagePickerController(
         _ picker: UIImagePickerController,
         didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
     ) {
+        guard self.picker === picker else { return }
         guard let image = info[.originalImage] as? UIImage else {
             finish(nil)
             return
@@ -72,15 +65,17 @@ final class CameraPlugin: NSObject, UIImagePickerControllerDelegate, UINavigatio
         finish(data.count <= 900_000 ? data : nil)
     }
 
-    private func finish(_ data: Data?) {
-        let reply = pending
+    private func finish(_ data: Data?, cancelled: Bool = false) {
+        let continuation = pending
+        request = nil
         pending = nil
+        picker?.delegate = nil
         picker?.dismiss(animated: true)
         picker = nil
-        if let data {
-            reply?.success(.bytes(data))
+        if cancelled {
+            continuation?.resume(throwing: CancellationError())
         } else {
-            reply?.success()
+            continuation?.resume(returning: data)
         }
     }
 }

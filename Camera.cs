@@ -13,25 +13,23 @@ public static class CameraServices
 {
     public static IServiceCollection AddCamera(this IServiceCollection services)
     {
+        services.AddCameraApi();
         services.TryAddSingleton<ICamera, NativeCamera>();
         return services;
     }
 }
 
-internal sealed class NativeCamera(IPlatformChannels channels) : ICamera
+internal sealed class NativeCamera(ICameraApi api) : ICamera
 {
     public async Task<byte[]?> CapturePhotoAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var result = await channels
-            .Get("dotnative.camera")
-            .InvokeAsync("capturePhoto", cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        return result switch
-        {
-            null => null,
-            byte[] bytes => bytes,
-            _ => throw new InvalidDataException("Invalid camera image response."),
-        };
+        return await api.CapturePhotoAsync(cancellationToken).ConfigureAwait(false);
     }
+}
+
+[NativeChannel("dotnative.camera", Version = 1)]
+internal interface ICameraApi
+{
+    Task<byte[]?> CapturePhotoAsync(CancellationToken cancellationToken = default);
 }
