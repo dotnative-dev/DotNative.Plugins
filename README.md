@@ -41,3 +41,9 @@ C# channel interface, run `dotnative plugin generate --project .` and commit
 both bindings with `dotnative/contracts.lock`. Run `bash tests/pack.sh` to
 check their hashes in the package. In a consuming app, run `dotnet restore`
 after adding or updating the package, then rebuild the native app.
+
+## Native declarations
+
+The plugin declares POST_NOTIFICATIONS on Android and links UserNotifications on iOS.
+
+Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
