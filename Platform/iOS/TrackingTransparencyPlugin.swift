@@ -2,69 +2,40 @@ import AdSupport
 import AppTrackingTransparency
 import UIKit
 
-@MainActor final class TrackingTransparencyPlugin {
-    private static var instance: TrackingTransparencyPlugin?
-    private var observer: NSObjectProtocol?
+@MainActor final class TrackingTransparencyPlugin: TrackingApi {
+    static func register() { TrackingApiChannel.register(TrackingTransparencyPlugin()) }
 
-    static func register() {
-        if instance == nil { instance = TrackingTransparencyPlugin() }
+    func status() async throws -> String {
+        guard #available(iOS 14, *) else { return "notSupported" }
+        return Self.name(ATTrackingManager.trackingAuthorizationStatus)
     }
 
-    private init() {
-        let channel = NativeChannels.channel("dotnative.tracking-transparency")
-        channel.handle("status") { [weak self] _, reply in
-            reply.success(.string(self?.current() ?? "notSupported"))
-        }
-        channel.handle("request") { [weak self] _, reply in
-            self?.request(reply) ?? reply.success(.string("notSupported"))
-        }
-        channel.handle("advertisingIdentifier") { _, reply in
-            reply.success(.string(ASIdentifierManager.shared().advertisingIdentifier.uuidString))
-        }
+    func advertisingIdentifier() async throws -> String {
+        ASIdentifierManager.shared().advertisingIdentifier.uuidString
     }
 
-    private func current() -> String {
-        if #available(iOS 14, *) {
-            return Self.name(ATTrackingManager.trackingAuthorizationStatus)
-        }
-        return "notSupported"
-    }
-
-    private func request(_ reply: PluginReply) {
-        guard #available(iOS 14, *) else {
-            reply.success(.string("notSupported"))
-            return
-        }
-        removeObserver()
-        ATTrackingManager.requestTrackingAuthorization { status in
-            Task { @MainActor in
-                if status == .denied,
-                    ATTrackingManager.trackingAuthorizationStatus == .notDetermined
+    func request() async throws -> String {
+        guard #available(iOS 14, *) else { return "notSupported" }
+        while ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+            try Task.checkCancellation()
+            if UIApplication.shared.applicationState != .active {
+                for await _ in NotificationCenter.default.notifications(
+                    named: UIApplication.didBecomeActiveNotification)
                 {
-                    self.wait(reply)
-                    return
+                    break
                 }
-                reply.success(.string(Self.name(status)))
+                continue
             }
+            let result = await ATTrackingManager.requestTrackingAuthorization()
+            try Task.checkCancellation()
+            if result != .denied || ATTrackingManager.trackingAuthorizationStatus != .notDetermined
+            {
+                return Self.name(result)
+            }
+            // Another system prompt may still own the active scene.
+            if UIApplication.shared.applicationState == .active { return "notDetermined" }
         }
-    }
-
-    private func wait(_ reply: PluginReply) {
-        removeObserver()
-        observer = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.request(reply) }
-        }
-    }
-
-    private func removeObserver() {
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
-            self.observer = nil
-        }
+        return Self.name(ATTrackingManager.trackingAuthorizationStatus)
     }
 
     @available(iOS 14, *)

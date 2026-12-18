@@ -20,14 +20,11 @@ public enum TrackingStatus
 
 public interface IAppTrackingTransparency
 {
-    Task<TrackingStatus> StatusAsync(
-        CancellationToken cancellationToken = default);
+    Task<TrackingStatus> StatusAsync(CancellationToken cancellationToken = default);
 
-    Task<TrackingStatus> RequestAsync(
-        CancellationToken cancellationToken = default);
+    Task<TrackingStatus> RequestAsync(CancellationToken cancellationToken = default);
 
-    Task<string> AdvertisingIdentifierAsync(
-        CancellationToken cancellationToken = default);
+    Task<string> AdvertisingIdentifierAsync(CancellationToken cancellationToken = default);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -36,9 +33,9 @@ public interface IAppTrackingTransparency
 
 public static class AppTrackingTransparencyServices
 {
-    public static IServiceCollection AddAppTrackingTransparency(
-        this IServiceCollection services)
+    public static IServiceCollection AddAppTrackingTransparency(this IServiceCollection services)
     {
+        services.AddTrackingApi();
         services.TryAddSingleton<IAppTrackingTransparency, AppTrackingTransparencyService>();
         return services;
     }
@@ -48,58 +45,45 @@ public static class AppTrackingTransparencyServices
 // Implementation
 // ─────────────────────────────────────────────────────────────
 
-internal sealed class AppTrackingTransparencyService(
-    IPlatformChannels channels,
-    PresentationTarget target
-) : IAppTrackingTransparency
+internal sealed class AppTrackingTransparencyService(ITrackingApi api, PresentationTarget target)
+    : IAppTrackingTransparency
 {
-    private const string ChannelName = "dotnative.tracking-transparency";
     private const string UnavailableIdentifier = "00000000-0000-0000-0000-000000000000";
 
     private bool IsiOS => target.Platform == NativePlatform.IOS;
 
-    private Task<object?> InvokeAsync(
-        string method,
-        CancellationToken cancellationToken)
-    {
-        return channels.Get(ChannelName)
-            .InvokeAsync(method, null, cancellationToken);
-    }
-
-    public async Task<TrackingStatus> StatusAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<TrackingStatus> StatusAsync(CancellationToken cancellationToken = default)
     {
         if (!IsiOS)
             return TrackingStatus.NotSupported;
 
-        return Parse(await InvokeAsync("status", cancellationToken).ConfigureAwait(false));
+        return Parse(await api.StatusAsync(cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<TrackingStatus> RequestAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<TrackingStatus> RequestAsync(CancellationToken cancellationToken = default)
     {
         if (!IsiOS)
             return TrackingStatus.NotSupported;
 
-        return Parse(await InvokeAsync("request", cancellationToken).ConfigureAwait(false));
+        return Parse(await api.RequestAsync(cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<string> AdvertisingIdentifierAsync(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (!IsiOS)
             return UnavailableIdentifier;
 
-        var value = await InvokeAsync("advertisingIdentifier", cancellationToken)
+        var identifier = await api.AdvertisingIdentifierAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return value is string identifier &&
-               identifier.Length is > 0 and <= 64
+        return identifier.Length is > 0 and <= 64
             ? identifier
             : throw new InvalidDataException("Invalid advertising identifier.");
     }
 
-    private static TrackingStatus Parse(object? value) =>
+    private static TrackingStatus Parse(string value) =>
         value switch
         {
             "notDetermined" => TrackingStatus.NotDetermined,
@@ -109,4 +93,12 @@ internal sealed class AppTrackingTransparencyService(
             "notSupported" => TrackingStatus.NotSupported,
             _ => throw new InvalidDataException("Invalid tracking status."),
         };
+}
+
+[NativeChannel("dotnative.tracking-transparency", Version = 1)]
+internal interface ITrackingApi
+{
+    Task<string> StatusAsync(CancellationToken cancellationToken = default);
+    Task<string> RequestAsync(CancellationToken cancellationToken = default);
+    Task<string> AdvertisingIdentifierAsync(CancellationToken cancellationToken = default);
 }
