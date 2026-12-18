@@ -21,7 +21,7 @@ close controls. It supports HTTP and HTTPS URLs, request headers, an optional
 user agent, JavaScript evaluation, and current URL lookup. JavaScript is disabled
 by default. Android blocks file/content access and mixed content.
 
-For Android, add `android.permission.INTERNET` to the app manifest. iOS/macOS
+With older tooling on Android, add `android.permission.INTERNET` to the app manifest. iOS/macOS
 App Transport Security and Android cleartext-traffic policy still apply; use
 HTTPS unless the application deliberately configures local HTTP access.
 
@@ -90,3 +90,9 @@ with `dotnative/contracts.lock`. Check freshness with
 `dotnative plugin generate --project . --check` and verify the packaged
 files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
 after changing the package reference, then rebuild the native host.
+
+## Native declarations
+
+The plugin declares INTERNET on Android and links WebKit on iOS.
+
+Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
