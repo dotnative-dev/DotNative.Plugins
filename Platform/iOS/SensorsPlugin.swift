@@ -1,73 +1,49 @@
 import CoreMotion
 import Foundation
 
-@MainActor final class SensorsPlugin {
-    private static var instance: SensorsPlugin?
-    private let motion = CMMotionManager()
-    private var streams: [NativeEventChannel] = []
+@MainActor final class SensorsPlugin: SensorApi {
+    static func register() { SensorApiChannel.register(SensorsPlugin()) }
 
-    static func register() {
-        if instance == nil {
-            instance = SensorsPlugin()
+    func watch(gyroscope: Bool, sink: NativeStreamSink<SensorSample>) throws
+        -> NativeStreamCancellation
+    {
+        let motion = CMMotionManager()
+        guard gyroscope ? motion.isGyroAvailable : motion.isAccelerometerAvailable else {
+            throw ChannelFailure("sensor_unavailable", "Requested sensor is not available")
         }
-    }
-
-    private init() {
-        streams.append(
-            NativeEventChannel(
-                "dotnative.sensors.accelerometer",
-                onListen: { [motion] _, events in
-                    guard motion.isAccelerometerAvailable else {
-                        events.failure("sensor_unavailable", "Accelerometer is not available")
+        if gyroscope {
+            motion.gyroUpdateInterval = 0.1
+            motion.startGyroUpdates(to: .main) { data, error in
+                Task { @MainActor in
+                    if let error {
+                        sink.failure(ChannelFailure("sensor_failed", error.localizedDescription))
                         return
                     }
-                    motion.accelerometerUpdateInterval = 0.1
-                    motion.startAccelerometerUpdates(to: .main) { data, error in
-                        Task { @MainActor in
-                            if let error {
-                                events.failure("sensor_failed", error.localizedDescription)
-                                return
-                            }
-                            guard let data else { return }
-                            events.success(
-                                .map([
-                                    "x": .double(data.acceleration.x * 9.80665),
-                                    "y": .double(data.acceleration.y * 9.80665),
-                                    "z": .double(data.acceleration.z * 9.80665),
-                                    "timestamp": .integer(Int64(data.timestamp * 1000)),
-                                ]))
-                        }
-                    }
-                },
-                onCancel: { [motion] _ in motion.stopAccelerometerUpdates() }
-            ))
-        streams.append(
-            NativeEventChannel(
-                "dotnative.sensors.gyroscope",
-                onListen: { [motion] _, events in
-                    guard motion.isGyroAvailable else {
-                        events.failure("sensor_unavailable", "Gyroscope is not available")
-                        return
-                    }
-                    motion.gyroUpdateInterval = 0.1
-                    motion.startGyroUpdates(to: .main) { data, error in
-                        Task { @MainActor in
-                            if let error {
-                                events.failure("sensor_failed", error.localizedDescription)
-                                return
-                            }
-                            guard let data else { return }
-                            events.success(
-                                .map([
-                                    "x": .double(data.rotationRate.x),
-                                    "y": .double(data.rotationRate.y),
-                                    "z": .double(data.rotationRate.z),
-                                    "timestamp": .integer(Int64(data.timestamp * 1000)),
-                                ]))
-                        }
-                    }
-                },
-                onCancel: { [motion] _ in motion.stopGyroUpdates() }
-            ))
+                    guard let data else { return }
+                    let v = data.rotationRate
+                    sink.success(
+                        SensorSample(
+                            x: v.x, y: v.y, z: v.z,
+                            monotonicMilliseconds: Int64(data.timestamp * 1000)))
+                }
+            }
+            return NativeStreamCancellation { motion.stopGyroUpdates() }
+        }
+        motion.accelerometerUpdateInterval = 0.1
+        motion.startAccelerometerUpdates(to: .main) { data, error in
+            Task { @MainActor in
+                if let error {
+                    sink.failure(ChannelFailure("sensor_failed", error.localizedDescription))
+                    return
+                }
+                guard let data else { return }
+                let v = data.acceleration
+                sink.success(
+                    SensorSample(
+                        x: v.x * 9.80665, y: v.y * 9.80665, z: v.z * 9.80665,
+                        monotonicMilliseconds: Int64(data.timestamp * 1000)))
+            }
+        }
+        return NativeStreamCancellation { motion.stopAccelerometerUpdates() }
     }
 }

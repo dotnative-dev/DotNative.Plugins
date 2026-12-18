@@ -6,60 +6,29 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 
-class SensorsPlugin(activity: Activity) {
+class SensorsPlugin(activity: Activity) : SensorApi {
     private val manager = activity.getSystemService(SensorManager::class.java)
-    private val listeners = mutableMapOf<Int, SensorEventListener>()
-    private val streams = mutableListOf<NativeEventChannel>()
 
     init {
-        register("dotnative.sensors.accelerometer", Sensor.TYPE_ACCELEROMETER)
-        register("dotnative.sensors.gyroscope", Sensor.TYPE_GYROSCOPE)
+        SensorApiChannel.register(this)
     }
 
-    private fun register(name: String, type: Int) {
-        streams.add(
-            NativeEventChannel(
-                name,
-                onListen = { _, events ->
-                    val sensorManager = manager
-                    val sensor = sensorManager?.getDefaultSensor(type)
-                    if (sensor == null) {
-                        events.failure("sensor_unavailable", "Requested sensor is not available")
-                    } else {
-                        val listener =
-                            object : SensorEventListener {
-                                override fun onSensorChanged(event: SensorEvent) {
-                                    events.success(
-                                        mapOf(
-                                            "x" to event.values[0].toDouble(),
-                                            "y" to event.values[1].toDouble(),
-                                            "z" to event.values[2].toDouble(),
-                                            "timestamp" to event.timestamp / 1_000_000L,
-                                        ),
-                                    )
-                                }
+    override fun watch(gyroscope: Boolean, sink: NativeStreamSink<SensorSample>): NativeCancellable {
+        val type = if (gyroscope) Sensor.TYPE_GYROSCOPE else Sensor.TYPE_ACCELEROMETER
+        val sensor = manager?.getDefaultSensor(type)
+            ?: throw NativeChannelException("sensor_unavailable", "Requested sensor is not available")
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val v = event.values
+                sink.success(SensorSample(v[0].toDouble(), v[1].toDouble(), v[2].toDouble(),
+                    event.timestamp / 1_000_000L))
+            }
 
-                                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) =
-                                    Unit
-                            }
-                        listeners[type] = listener
-                        if (
-                            !sensorManager.registerListener(
-                                listener,
-                                sensor,
-                                SensorManager.SENSOR_DELAY_NORMAL,
-                                NativeChannels.main,
-                            )
-                        ) {
-                            events.failure(
-                                "sensor_unavailable",
-                                "Could not start the requested sensor",
-                            )
-                        }
-                    }
-                },
-                onCancel = { _ -> listeners.remove(type)?.let { manager?.unregisterListener(it) } },
-            ),
-        )
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, NativeChannels.main)) {
+            throw NativeChannelException("sensor_unavailable", "Cannot start the requested sensor")
+        }
+        return NativeCancellable { manager.unregisterListener(listener) }
     }
 }

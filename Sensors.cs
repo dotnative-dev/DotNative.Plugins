@@ -25,40 +25,34 @@ public static class SensorsServices
 {
     public static IServiceCollection AddSensors(this IServiceCollection services)
     {
+        services.AddSensorApi();
         services.TryAddSingleton<ISensors, NativeSensors>();
         return services;
     }
 }
 
-internal sealed class NativeSensors(IPlatformChannels channels) : ISensors
+internal sealed class NativeSensors(ISensorApi api) : ISensors
 {
     public async IAsyncEnumerable<SensorSample> WatchAsync(
         SensorKind sensor,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
-        var name = sensor switch
-        {
-            SensorKind.Accelerometer => "dotnative.sensors.accelerometer",
-            SensorKind.Gyroscope => "dotnative.sensors.gyroscope",
-            _ => throw new ArgumentOutOfRangeException(nameof(sensor)),
-        };
-        var events = new EventChannel(channels, name);
+        if (!Enum.IsDefined(sensor))
+            throw new ArgumentOutOfRangeException(nameof(sensor));
         await foreach (
-            var item in events
-                .ReadAllAsync(cancellationToken: cancellationToken)
+            var sample in api.WatchAsync(sensor == SensorKind.Gyroscope, cancellationToken)
                 .ConfigureAwait(false)
         )
-        {
-            if (
-                item is not Dictionary<string, object?> map
-                || map.GetValueOrDefault("x") is not double x
-                || map.GetValueOrDefault("y") is not double y
-                || map.GetValueOrDefault("z") is not double z
-                || map.GetValueOrDefault("timestamp") is not long timestamp
-            )
-                throw new InvalidDataException("Invalid native sensor event.");
-            yield return new(x, y, z, timestamp);
-        }
+            yield return sample;
     }
+}
+
+[NativeChannel("dotnative.sensors", Version = 1)]
+internal interface ISensorApi
+{
+    IAsyncEnumerable<SensorSample> WatchAsync(
+        bool gyroscope,
+        CancellationToken cancellationToken = default
+    );
 }
