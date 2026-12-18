@@ -14,5 +14,15 @@ with zipfile.ZipFile(package) as z:
         raise SystemExit(f"Unexpected library assets: {assemblies}")
     if 'dotnative/plugin.json' not in z.namelist():
         raise SystemExit("Missing DotNative plugin manifest")
+    import hashlib
+    lock = z.read("dotnative/contracts.lock")
+    if lock != pathlib.Path("dotnative/contracts.lock").read_bytes():
+        raise SystemExit("Stale contract lock")
+    files = [line.split() for line in lock.decode().splitlines() if line.startswith("file ")]
+    if not files:
+        raise SystemExit("Missing generated bindings")
+    for _, name, digest in files:
+        if "sha256:" + hashlib.sha256(z.read(name)).hexdigest() != digest:
+            raise SystemExit(f"Stale binding: {name}")
 print("PASS", package.name, assemblies)
 PY

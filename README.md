@@ -16,7 +16,11 @@ use biometrics or the OS credential, depending on the device and the
 `allowDeviceCredential` option. On Android, this release uses the system device
 credential confirmation screen (PIN/pattern/password). It does not include the
 AndroidX BiometricPrompt dependency, so Android biometric-only mode is unavailable
-and `allowDeviceCredential: false` returns a clear `not_available` error.
+and `CanAuthenticateAsync(false)` returns `false`. Calling
+`AuthenticateAsync` in that mode fails with `not_available`.
+For Face ID, include `NSFaceIDUsageDescription` in the iOS app.
+The reason must be nonblank and fit in 512 UTF-16 code units. Cancelling
+the caller token cancels the pending operation.
 
 | Platform | Status |
 | --- | --- |
@@ -47,3 +51,10 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
+
+## Native contract
+
+Run `dotnative plugin generate --project .` after changing the C# contract.
+Commit the Kotlin and Swift bindings and `dotnative/contracts.lock` together.
+Run `bash tests/pack.sh` to verify the packaged files and `dotnet restore`
+in the consuming app before rebuilding the native host.

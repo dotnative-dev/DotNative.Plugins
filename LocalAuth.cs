@@ -21,24 +21,18 @@ public static class LocalAuthServices
 {
     public static IServiceCollection AddLocalAuth(this IServiceCollection services)
     {
+        services.AddAuthenticationApi();
         services.TryAddSingleton<ILocalAuth, ChannelLocalAuth>();
         return services;
     }
 }
 
-internal sealed class ChannelLocalAuth(IPlatformChannels channels) : ILocalAuth
+internal sealed class ChannelLocalAuth(IAuthenticationApi api) : ILocalAuth
 {
-    private MethodChannel Channel => channels.Get("dotnative.local-auth");
-
     public Task<bool> CanAuthenticateAsync(
         bool allowDeviceCredential = true,
         CancellationToken cancellationToken = default
-    ) =>
-        InvokeBool(
-            "canAuthenticate",
-            new Dictionary<string, object?> { ["allowDeviceCredential"] = allowDeviceCredential },
-            cancellationToken
-        );
+    ) => api.CanAuthenticateAsync(allowDeviceCredential, cancellationToken);
 
     public async Task<bool> AuthenticateAsync(
         string reason,
@@ -49,23 +43,21 @@ internal sealed class ChannelLocalAuth(IPlatformChannels channels) : ILocalAuth
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (reason.Length > 512)
             throw new ArgumentOutOfRangeException(nameof(reason));
-        return await InvokeBool(
-                "authenticate",
-                new Dictionary<string, object?>
-                {
-                    ["reason"] = reason,
-                    ["allowDeviceCredential"] = allowDeviceCredential,
-                },
-                cancellationToken
-            )
+        return await api.AuthenticateAsync(reason, allowDeviceCredential, cancellationToken)
             .ConfigureAwait(false);
     }
+}
 
-    private async Task<bool> InvokeBool(string method, object args, CancellationToken token)
-    {
-        var value = await Channel.InvokeAsync(method, args, token).ConfigureAwait(false);
-        return value is bool result
-            ? result
-            : throw new InvalidDataException($"Invalid {method} response.");
-    }
+[NativeChannel("dotnative.local-auth", Version = 1)]
+internal interface IAuthenticationApi
+{
+    Task<bool> CanAuthenticateAsync(
+        bool allowDeviceCredential,
+        CancellationToken cancellationToken = default
+    );
+    Task<bool> AuthenticateAsync(
+        string reason,
+        bool allowDeviceCredential,
+        CancellationToken cancellationToken = default
+    );
 }
