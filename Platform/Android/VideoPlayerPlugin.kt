@@ -6,71 +6,46 @@ import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
 
-class VideoPlayerPlugin(private val activity: Activity) {
-
+class VideoPlayerPlugin(private val activity: Activity) : VideoApi {
     private var dialog: AlertDialog? = null
 
     init {
+        VideoApiChannel.register(this)
+        NativeChannels.channel(VideoApiChannel.contract.name).onReset = { dismiss() }
+    }
 
-        val channel = NativeChannels.channel("dotnative.video-player")
-        channel.onReset = {
-            NativeChannels.main.post {
-                close()
-            }
+    override fun open(uri: String, result: NativeResult<Unit>) {
+        val source = Uri.parse(uri)
+        if (source.scheme !in setOf("file", "http", "https")) {
+            result.failure(NativeChannelException("invalid_uri", "A file, HTTP or HTTPS URI is required"))
+            return
         }
-        channel.handle("open") { args, reply ->
-            val text = (args as? Map<*, *>)?.get("uri") as? String
-            val uri = text?.let {
-                runCatching {
-                    Uri.parse(it)
-                }
-                    .getOrNull()
+        try {
+            dismiss()
+            val video = VideoView(activity)
+            video.setVideoURI(source)
+            video.setMediaController(MediaController(activity).also { it.setAnchorView(video) })
+            val current = AlertDialog.Builder(activity).setView(video).create()
+            current.setOnDismissListener {
+                video.stopPlayback()
+                if (dialog === current) dialog = null
             }
-            if (uri == null || uri.scheme !in setOf("file", "http", "https")) {
-
-                reply.failure("invalid_uri", "A file, HTTP or HTTPS URI is required")
-                return@handle
-            }
-            NativeChannels.main.post {
-                try {
-
-                    close()
-                    val video = VideoView(activity)
-                    video.setVideoURI(uri)
-                    video.setMediaController(
-                        MediaController(activity).also {
-                            it.setAnchorView(video)
-                        },
-                    )
-                    dialog =
-                        AlertDialog.Builder(activity)
-                            .setView(video)
-                            .setOnCancelListener {
-                                close()
-                            }
-                            .create()
-                    dialog?.setOnDismissListener {
-                        dialog = null
-                    }
-                    dialog?.show()
-                    video.start()
-                    reply.success()
-                } catch (error: Exception) {
-
-                    reply.failure("playback_failed", error.message ?: "Could not open video")
-                }
-            }
-        }
-        channel.handle("close") { _, reply ->
-            NativeChannels.main.post {
-                close()
-                reply.success()
-            }
+            dialog = current
+            current.show()
+            video.start()
+            result.success(Unit)
+        } catch (error: Exception) {
+            dismiss()
+            result.failure(NativeChannelException("playback_failed", error.message ?: "Could not open video"))
         }
     }
 
-    private fun close() {
+    override fun close(result: NativeResult<Unit>) {
+        dismiss()
+        result.success(Unit)
+    }
 
+    private fun dismiss() {
         dialog?.dismiss()
         dialog = null
     }

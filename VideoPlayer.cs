@@ -14,12 +14,13 @@ public static class VideoPlayerServices
 {
     public static IServiceCollection AddVideoPlayer(this IServiceCollection services)
     {
+        services.AddVideoApi();
         services.TryAddSingleton<IVideoPlayer, NativeVideoPlayer>();
         return services;
     }
 }
 
-internal sealed class NativeVideoPlayer(IPlatformChannels channels) : IVideoPlayer
+internal sealed class NativeVideoPlayer(IVideoApi api) : IVideoPlayer
 {
     public Task OpenAsync(Uri source, CancellationToken cancellationToken = default)
     {
@@ -29,17 +30,16 @@ internal sealed class NativeVideoPlayer(IPlatformChannels channels) : IVideoPlay
                 "Only HTTP, HTTPS and file URIs are supported.",
                 nameof(source)
             );
-        return channels
-            .Get("dotnative.video-player")
-            .InvokeAsync(
-                "open",
-                new Dictionary<string, object?> { ["uri"] = source.AbsoluteUri },
-                cancellationToken
-            );
+        return api.OpenAsync(source.AbsoluteUri, cancellationToken);
     }
 
     public Task CloseAsync(CancellationToken cancellationToken = default) =>
-        channels
-            .Get("dotnative.video-player")
-            .InvokeAsync("close", cancellationToken: cancellationToken);
+        api.CloseAsync(cancellationToken);
+}
+
+[NativeChannel("dotnative.video-player", Version = 1)]
+internal interface IVideoApi
+{
+    Task OpenAsync(string uri, CancellationToken cancellationToken = default);
+    Task CloseAsync(CancellationToken cancellationToken = default);
 }

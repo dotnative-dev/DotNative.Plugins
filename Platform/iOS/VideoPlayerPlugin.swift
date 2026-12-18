@@ -2,50 +2,39 @@ import AVKit
 import Foundation
 import UIKit
 
-@MainActor final class VideoPlayerPlugin {
-    private static var instance: VideoPlayerPlugin?
-    static func register() {
-        if instance == nil {
-            instance = VideoPlayerPlugin()
-        }
-    }
+@MainActor final class VideoPlayerPlugin: VideoApi {
+    private static let instance = VideoPlayerPlugin()
     private var player: AVPlayerViewController?
-    private init() {
-        let channel = NativeChannels.channel("dotnative.video-player")
-        channel.onReset = {
-            [weak self] in self?.close()
+
+    static func register() {
+        VideoApiChannel.register(instance)
+        NativeChannels.channel(VideoApiChannel.contract.name).onReset = { instance.dismiss() }
+    }
+
+    func `open`(uri: String) async throws {
+        try Task.checkCancellation()
+        guard let url = URL(string: uri),
+            ["file", "https", "http"].contains(url.scheme?.lowercased() ?? "")
+        else {
+            throw ChannelFailure("invalid_uri", "A file, HTTP or HTTPS URI is required")
         }
-        channel.handle("open") {
-            [weak self] args, reply in
-            guard let self, let text = args.fields["uri"]?.string, let url = URL(string: text),
-                ["file", "https", "http"].contains(url.scheme?.lowercased() ?? "")
-            else {
-                reply.failure("invalid_uri", "A file, HTTP or HTTPS URI is required")
-                return
-            }
-            guard let presenter = NativeChannels.presenter else {
-                reply.failure("unavailable", "No active view controller is available")
-                return
-            }
-            self.close()
-            let controller = AVPlayerViewController()
-            controller.player = AVPlayer(url: url)
-            self.player = controller
-            presenter.present(controller, animated: true) {
-                controller.player?.play()
-            }
-            reply.success()
+        dismiss()
+        guard let presenter = NativeChannels.presenter else {
+            throw ChannelFailure("unavailable", "No active view controller is available")
         }
-        channel.handle("close") {
-            [weak self] _, reply in
-            self?.close()
-            reply.success()
+        let controller = AVPlayerViewController()
+        controller.player = AVPlayer(url: url)
+        player = controller
+        presenter.present(controller, animated: true) { [weak self] in
+            if self?.player === controller { controller.player?.play() }
         }
     }
 
-    private func close() {
+    func close() async throws { dismiss() }
+
+    private func dismiss() {
         player?.player?.pause()
-        player?.dismiss(animated: true)
+        player?.dismiss(animated: false)
         player = nil
     }
 }
