@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace DotNative.WebView;
+namespace DotNative.WebViews;
 
 public static class WebViewServiceProviderExtensions
 {

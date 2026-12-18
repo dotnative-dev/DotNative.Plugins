@@ -7,28 +7,18 @@ import WebKit
     var onClose: (() -> Void)?
     private let titleLabel = UILabel()
 
-    init(url: URL, arguments: [String: PluginValue]) {
+    init(url: URL, javaScriptEnabled: Bool, userAgent: String?, headers: [String: String]?) {
         let configuration = WKWebViewConfiguration()
-        if let enabled = arguments["javaScriptEnabled"], case .bool(let value) = enabled {
-            configuration.defaultWebpagePreferences.allowsContentJavaScript = value
-        }
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = javaScriptEnabled
         browser = WKWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
         browser.navigationDelegate = self
         titleLabel.font = .systemFont(ofSize: 12)
         titleLabel.lineBreakMode = .byTruncatingMiddle
         titleLabel.textAlignment = .center
-        if case .string(let agent)? = arguments["userAgent"], !agent.isEmpty {
-            browser.customUserAgent = agent
-        }
+        if let userAgent, !userAgent.isEmpty { browser.customUserAgent = userAgent }
         var request = URLRequest(url: url)
-        if case .map(let headers)? = arguments["headers"] {
-            for (name, value) in headers {
-                if case .string(let text) = value {
-                    request.setValue(text, forHTTPHeaderField: name)
-                }
-            }
-        }
+        request.allHTTPHeaderFields = headers
         browser.load(request)
     }
 
@@ -99,91 +89,60 @@ import WebKit
     }
 }
 
-@MainActor final class WebViewPlugin {
-    private static var instance: WebViewPlugin?
+@MainActor final class WebViewPlugin: WebViewApi {
     private var controller: WebViewController?
     private var presentation: UIViewController?
 
     static func register() {
-        if instance == nil {
-            instance = WebViewPlugin()
+        let plugin = WebViewPlugin()
+        WebViewApiChannel.register(plugin)
+        NativeChannels.channel(WebViewApiChannel.contract.name).onReset = { [weak plugin] in
+            plugin?.dismiss()
         }
     }
 
-    private init() {
-        let channel = NativeChannels.channel("dotnative.webview")
-        channel.onReset = {
-            [weak self] in self?.close()
-        }
-        channel.handle("open") {
-            [weak self] arguments, reply in
-            self?.open(arguments, reply)
-                ?? reply.failure("unavailable", "WebView plugin is unavailable")
-        }
-        channel.handle("goBack") {
-            [weak self] _, reply in
-            reply.success(.bool(self?.moveBack() ?? false))
-        }
-        channel.handle("goForward") {
-            [weak self] _, reply in
-            reply.success(.bool(self?.moveForward() ?? false))
-        }
-        channel.handle("reload") {
-            [weak self] _, reply in
-            self?.controller?.browser.reload()
-            reply.success()
-        }
-        channel.handle("stop") {
-            [weak self] _, reply in
-            self?.controller?.browser.stopLoading()
-            reply.success()
-        }
-        channel.handle("getCurrentUrl") {
-            [weak self] _, reply in
-            if let url = self?.controller?.browser.url?.absoluteString {
-                reply.success(.string(url))
-            } else {
-                reply.success()
-            }
-        }
-        channel.handle("evaluateJavaScript") {
-            [weak self] arguments, reply in
-            self?.evaluate(arguments, reply)
-                ?? reply.failure("unavailable", "WebView plugin is unavailable")
-        }
-        channel.handle("close") {
-            [weak self] _, reply in
-            self?.close()
-            reply.success()
-        }
+    private var current: WKWebView? { controller?.browser }
+
+    func goBack() async throws -> Bool { moveBack() }
+    func goForward() async throws -> Bool { moveForward() }
+    func stop() async throws { current?.stopLoading() }
+    func reload() async throws { current?.reload() }
+    func close() async throws { dismiss() }
+    func getCurrentUrl() async throws -> String? { current?.url?.absoluteString }
+
+    private func validated(_ text: String) throws -> URL {
+        guard let url = URL(string: text),
+            ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+            url.host != nil
+        else { throw ChannelFailure("invalid_url", "An absolute HTTP or HTTPS URL is required") }
+        return url
     }
 
-    private func open(_ arguments: PluginValue, _ reply: PluginReply) {
-        let fields = arguments.fields
-        guard let text = fields["url"]?.string, let url = URL(string: text),
-            ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil
-        else {
-            reply.failure("invalid_url", "An absolute HTTP or HTTPS URL is required")
-            return
+    func `open`(
+        url: String, javaScriptEnabled: Bool, userAgent: String?, headers: [String: String]?
+    ) async throws {
+        try Task.checkCancellation()
+        let url = try validated(url)
+        guard (headers?.count ?? 0) <= 64 else {
+            throw ChannelFailure("invalid_headers", "Too many headers")
         }
+        dismiss()
         guard let presenter = NativeChannels.presenter else {
-            reply.failure("unavailable", "No active iOS view controller is available")
-            return
+            throw ChannelFailure("unavailable", "No active presenter")
         }
-        close()
-        let browser = WebViewController(url: url, arguments: fields)
+        let browser = WebViewController(
+            url: url, javaScriptEnabled: javaScriptEnabled, userAgent: userAgent, headers: headers)
         let sheet = UINavigationController(rootViewController: browser)
         sheet.modalPresentationStyle = .fullScreen
         browser.onClose = {
-            [weak self] in self?.close()
+            [weak self] in self?.dismiss()
         }
         controller = browser
         presentation = sheet
         presenter.present(sheet, animated: true)
-        reply.success()
     }
 
-    private func close() {
+    private func dismiss() {
         let current = presentation
         presentation = nil
         controller?.browser.stopLoading()
@@ -207,23 +166,21 @@ import WebKit
         return true
     }
 
-    private func evaluate(_ arguments: PluginValue, _ reply: PluginReply) {
-        guard let script = arguments.fields["script"]?.string, let browser = controller?.browser
-        else {
-            reply.failure("unavailable", "Open a WebView before evaluating JavaScript")
-            return
+    func evaluateJavaScript(script: String) async throws -> String? {
+        guard let current else {
+            throw ChannelFailure("unavailable", "Open a WebView before evaluating JavaScript")
         }
-        browser.evaluateJavaScript(script) {
-            value, error in
-            if let error {
-                reply.failure("javascript_failed", error.localizedDescription)
-                return
-            }
-            switch value {
-            case let text as String: reply.success(.string(text))
-            case let number as NSNumber: reply.success(.string(number.stringValue))
-            case nil: reply.success()
-            default: reply.success(.string(String(describing: value!)))
+        try Task.checkCancellation()
+        return try await withCheckedThrowingContinuation { continuation in
+            current.evaluateJavaScript(script) { value, error in
+                if let error {
+                    continuation.resume(
+                        throwing: ChannelFailure("javascript_failed", error.localizedDescription))
+                    return
+                }
+                continuation.resume(
+                    returning: (value as? NSNumber)?.stringValue
+                        ?? value.map { String(describing: $0) })
             }
         }
     }

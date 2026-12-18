@@ -2,7 +2,7 @@ using DotNative.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace DotNative.WebView;
+namespace DotNative.WebViews;
 
 public interface IWebView
 {
@@ -36,15 +36,14 @@ public static class WebViewServices
 {
     public static IServiceCollection AddWebView(this IServiceCollection services)
     {
+        services.AddWebViewApi();
         services.TryAddSingleton<IWebView, ChannelWebView>();
         return services;
     }
 }
 
-internal sealed class ChannelWebView(IPlatformChannels channels) : IWebView
+internal sealed class ChannelWebView(IWebViewApi api) : IWebView
 {
-    private MethodChannel Channel => channels.Get("dotnative.webview");
-
     public Task OpenAsync(
         Uri uri,
         WebViewOptions? options = null,
@@ -62,37 +61,32 @@ internal sealed class ChannelWebView(IPlatformChannels channels) : IWebView
                 nameof(uri)
             );
         options ??= new();
-        var args = new Dictionary<string, object?>
-        {
-            ["url"] = uri.AbsoluteUri,
-            ["javaScriptEnabled"] = options.JavaScriptEnabled,
-            ["userAgent"] = options.UserAgent,
-            ["headers"] = options.Headers is null
-                ? null
-                : new Dictionary<string, object?>(
-                    options.Headers.ToDictionary(p => p.Key, p => (object?)p.Value)
-                ),
-        };
-        return Channel.InvokeAsync("open", args, cancellationToken);
+        return api.OpenAsync(
+            uri.AbsoluteUri,
+            options.JavaScriptEnabled,
+            options.UserAgent,
+            options.Headers,
+            cancellationToken
+        );
     }
 
     public async Task<bool> GoBackAsync(CancellationToken cancellationToken = default) =>
-        await Bool("goBack", cancellationToken).ConfigureAwait(false);
+        await api.GoBackAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<bool> GoForwardAsync(CancellationToken cancellationToken = default) =>
-        await Bool("goForward", cancellationToken).ConfigureAwait(false);
+        await api.GoForwardAsync(cancellationToken).ConfigureAwait(false);
 
     public Task ReloadAsync(CancellationToken cancellationToken = default) =>
-        Call("reload", cancellationToken);
+        api.ReloadAsync(cancellationToken);
 
     public Task StopLoadingAsync(CancellationToken cancellationToken = default) =>
-        Call("stop", cancellationToken);
+        api.StopAsync(cancellationToken);
 
     public Task CloseAsync(CancellationToken cancellationToken = default) =>
-        Call("close", cancellationToken);
+        api.CloseAsync(cancellationToken);
 
     public async Task<string?> GetCurrentUrlAsync(CancellationToken cancellationToken = default) =>
-        await String("getCurrentUrl", cancellationToken).ConfigureAwait(false);
+        await api.GetCurrentUrlAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<string?> EvaluateJavaScriptAsync(
         string script,
@@ -100,32 +94,28 @@ internal sealed class ChannelWebView(IPlatformChannels channels) : IWebView
     )
     {
         ArgumentNullException.ThrowIfNull(script);
-        return await String(
-                "evaluateJavaScript",
-                cancellationToken,
-                new Dictionary<string, object?> { ["script"] = script }
-            )
-            .ConfigureAwait(false);
+        return await api.EvaluateJavaScriptAsync(script, cancellationToken);
     }
+}
 
-    private Task Call(string method, CancellationToken token) =>
-        Channel.InvokeAsync(method, cancellationToken: token);
-
-    private async Task<bool> Bool(string method, CancellationToken token)
-    {
-        var result = await Channel
-            .InvokeAsync(method, cancellationToken: token)
-            .ConfigureAwait(false);
-        return result is bool value
-            ? value
-            : throw new InvalidDataException($"Invalid {method} response.");
-    }
-
-    private async Task<string?> String(string method, CancellationToken token, object? args = null)
-    {
-        var result = await Channel.InvokeAsync(method, args, token).ConfigureAwait(false);
-        return result is null or string
-            ? (string?)result
-            : throw new InvalidDataException($"Invalid {method} response.");
-    }
+[NativeChannel("dotnative.webview", Version = 1)]
+internal interface IWebViewApi
+{
+    Task OpenAsync(
+        string url,
+        bool javaScriptEnabled,
+        string? userAgent,
+        IReadOnlyDictionary<string, string>? headers,
+        CancellationToken cancellationToken = default
+    );
+    Task<bool> GoBackAsync(CancellationToken cancellationToken = default);
+    Task<bool> GoForwardAsync(CancellationToken cancellationToken = default);
+    Task ReloadAsync(CancellationToken cancellationToken = default);
+    Task StopAsync(CancellationToken cancellationToken = default);
+    Task CloseAsync(CancellationToken cancellationToken = default);
+    Task<string?> GetCurrentUrlAsync(CancellationToken cancellationToken = default);
+    Task<string?> EvaluateJavaScriptAsync(
+        string script,
+        CancellationToken cancellationToken = default
+    );
 }

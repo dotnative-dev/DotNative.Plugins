@@ -9,13 +9,18 @@ private final class BrowserWindow: NSWindowController, WKNavigationDelegate, NSW
     private var actionTargets: [ActionTarget] = []
     var onWindowClosed: (() -> Void)?
 
-    init(url: URL, arguments: [String: PluginValue]) {
+    init(url: URL, javaScriptEnabled: Bool, userAgent: String?, headers: [String: String]?) {
         let configuration = WKWebViewConfiguration()
-        if case .bool(let enabled)? = arguments["javaScriptEnabled"] {
-            configuration.defaultWebpagePreferences.allowsContentJavaScript = enabled
-        }
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = javaScriptEnabled
         browser = WKWebView(frame: .zero, configuration: configuration)
         let content = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 720))
+        let window = NSWindow(
+            contentRect: content.frame,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
+            defer: false)
+        window.title = url.host ?? "WebView"
+        window.contentView = content
+        super.init(window: window)
         let toolbar = NSStackView()
         toolbar.orientation = .horizontal
         toolbar.spacing = 10
@@ -54,25 +59,10 @@ private final class BrowserWindow: NSWindowController, WKNavigationDelegate, NSW
             browser.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             browser.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
-        let window = NSWindow(
-            contentRect: content.frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
-            defer: false)
-        window.title = url.host ?? "WebView"
-        window.contentView = content
-        super.init(window: window)
         window.delegate = self
-        if case .string(let agent)? = arguments["userAgent"] {
-            browser.customUserAgent = agent
-        }
+        if let userAgent, !userAgent.isEmpty { browser.customUserAgent = userAgent }
         var request = URLRequest(url: url)
-        if case .map(let headers)? = arguments["headers"] {
-            for (name, value) in headers {
-                if case .string(let text) = value {
-                    request.setValue(text, forHTTPHeaderField: name)
-                }
-            }
-        }
+        request.allHTTPHeaderFields = headers
         browser.load(request)
     }
 
@@ -111,71 +101,45 @@ private final class BrowserWindow: NSWindowController, WKNavigationDelegate, NSW
     }
 }
 
-@MainActor final class WebViewPlugin {
-    private static var instance: WebViewPlugin?
+@MainActor final class WebViewPlugin: WebViewApi {
     private var browser: BrowserWindow?
+
     static func register() {
-        if instance == nil {
-            instance = WebViewPlugin()
+        let plugin = WebViewPlugin()
+        WebViewApiChannel.register(plugin)
+        NativeChannels.channel(WebViewApiChannel.contract.name).onReset = { [weak plugin] in
+            plugin?.dismiss()
         }
     }
 
-    private init() {
-        let channel = NativeChannels.channel("dotnative.webview")
-        channel.onReset = {
-            [weak self] in self?.close()
-        }
-        channel.handle("open") {
-            [weak self] args, reply in
-            self?.open(args, reply) ?? reply.failure("unavailable", "WebView plugin is unavailable")
-        }
-        channel.handle("goBack") {
-            [weak self] _, reply in
-            reply.success(.bool(self?.moveBack() ?? false))
-        }
-        channel.handle("goForward") {
-            [weak self] _, reply in
-            reply.success(.bool(self?.moveForward() ?? false))
-        }
-        channel.handle("reload") {
-            [weak self] _, reply in
-            self?.browser?.browser.reload()
-            reply.success()
-        }
-        channel.handle("stop") {
-            [weak self] _, reply in
-            self?.browser?.browser.stopLoading()
-            reply.success()
-        }
-        channel.handle("getCurrentUrl") {
-            [weak self] _, reply in
-            if let url = self?.browser?.browser.url?.absoluteString {
-                reply.success(.string(url))
-            } else {
-                reply.success()
-            }
-        }
-        channel.handle("evaluateJavaScript") {
-            [weak self] args, reply in
-            self?.evaluate(args, reply)
-                ?? reply.failure("unavailable", "WebView plugin is unavailable")
-        }
-        channel.handle("close") {
-            [weak self] _, reply in
-            self?.close()
-            reply.success()
-        }
+    private var current: WKWebView? { browser?.browser }
+
+    func goBack() async throws -> Bool { moveBack() }
+    func goForward() async throws -> Bool { moveForward() }
+    func stop() async throws { current?.stopLoading() }
+    func reload() async throws { current?.reload() }
+    func close() async throws { dismiss() }
+    func getCurrentUrl() async throws -> String? { current?.url?.absoluteString }
+
+    private func validated(_ text: String) throws -> URL {
+        guard let url = URL(string: text),
+            ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+            url.host != nil
+        else { throw ChannelFailure("invalid_url", "An absolute HTTP or HTTPS URL is required") }
+        return url
     }
 
-    private func open(_ args: PluginValue, _ reply: PluginReply) {
-        guard let text = args.fields["url"]?.string, let url = URL(string: text),
-            ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil
-        else {
-            reply.failure("invalid_url", "An absolute HTTP or HTTPS URL is required")
-            return
+    func `open`(
+        url: String, javaScriptEnabled: Bool, userAgent: String?, headers: [String: String]?
+    ) async throws {
+        try Task.checkCancellation()
+        let url = try validated(url)
+        guard (headers?.count ?? 0) <= 64 else {
+            throw ChannelFailure("invalid_headers", "Too many headers")
         }
-        close()
-        let view = BrowserWindow(url: url, arguments: args.fields)
+        dismiss()
+        let view = BrowserWindow(
+            url: url, javaScriptEnabled: javaScriptEnabled, userAgent: userAgent, headers: headers)
         browser = view
         view.onWindowClosed = {
             [weak self, weak view] in
@@ -185,10 +149,9 @@ private final class BrowserWindow: NSWindowController, WKNavigationDelegate, NSW
             self.browser = nil
         }
         view.showWindow(nil)
-        reply.success()
     }
 
-    private func close() {
+    private func dismiss() {
         let current = browser
         browser = nil
         current?.browser.stopLoading()
@@ -211,22 +174,21 @@ private final class BrowserWindow: NSWindowController, WKNavigationDelegate, NSW
         return true
     }
 
-    private func evaluate(_ args: PluginValue, _ reply: PluginReply) {
-        guard let script = args.fields["script"]?.string, let web = browser?.browser else {
-            reply.failure("unavailable", "Open a WebView before evaluating JavaScript")
-            return
+    func evaluateJavaScript(script: String) async throws -> String? {
+        guard let current else {
+            throw ChannelFailure("unavailable", "Open a WebView before evaluating JavaScript")
         }
-        web.evaluateJavaScript(script) {
-            value, error in
-            if let error {
-                reply.failure("javascript_failed", error.localizedDescription)
-                return
-            }
-            switch value {
-            case let text as String: reply.success(.string(text))
-            case let number as NSNumber: reply.success(.string(number.stringValue))
-            case nil: reply.success()
-            default: reply.success(.string(String(describing: value!)))
+        try Task.checkCancellation()
+        return try await withCheckedThrowingContinuation { continuation in
+            current.evaluateJavaScript(script) { value, error in
+                if let error {
+                    continuation.resume(
+                        throwing: ChannelFailure("javascript_failed", error.localizedDescription))
+                    return
+                }
+                continuation.resume(
+                    returning: (value as? NSNumber)?.stringValue
+                        ?? value.map { String(describing: $0) })
             }
         }
     }

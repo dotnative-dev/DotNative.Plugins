@@ -3,6 +3,8 @@
 Native in-app browser surfaces for DotNative on Android, iOS and macOS.
 
 ```csharp
+using DotNative.WebViews;
+
 builder.Services.AddWebView();
 var browser = services.WebView;
 
@@ -57,10 +59,10 @@ and linked by DotNative's plugin build pipeline.
 
 ## Service access
 
-Import `DotNative.WebView` to access the plugin through `IServiceProvider`:
+Import `DotNative.WebViews` to access the plugin through `IServiceProvider`:
 
 ```csharp
-using DotNative.WebView;
+using DotNative.WebViews;
 
 var plugin = services.WebView;
 ```
@@ -72,3 +74,19 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
+
+Pass up to 64 request headers through `Headers`. The platform applies
+them to the initial request. The result of JavaScript evaluation can be
+null. Android returns JSON text, while Apple returns a string representation.
+
+The package ID remains `DotNative.WebView`. Change the C# namespace import
+to `DotNative.WebViews` to avoid the framework's `DotNative.WebView` type.
+
+## Generated native bindings
+
+The C# channel interface defines the wire format. After changing it, run
+`dotnative plugin generate --project .` and commit the generated sources
+with `dotnative/contracts.lock`. Check freshness with
+`dotnative plugin generate --project . --check` and verify the packaged
+files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
+after changing the package reference, then rebuild the native host.
