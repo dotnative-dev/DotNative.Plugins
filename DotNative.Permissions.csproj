@@ -11,6 +11,7 @@
     <DotNativePluginEntry>PermissionsPlugin</DotNativePluginEntry>
   </PropertyGroup>
   <PropertyGroup>
+    <Version Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')">0.1.0-preview.2</Version>
     <UseFrameworkChannels Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')">true</UseFrameworkChannels>
   </PropertyGroup>
   <ItemGroup Condition="'$(UseFrameworkChannels)' == 'true'">
