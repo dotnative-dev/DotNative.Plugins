@@ -128,14 +128,9 @@ public static class NativeDatePickerServices
 
 public static class NativeDatePickerServiceProviderExtensions
 {
-#if NET10_0_OR_GREATER
     extension(IServiceProvider services)
     {
         public INativeDatePicker NativeDatePicker =>
             services.GetRequiredService<INativeDatePicker>();
     }
-#else
-    public static INativeDatePicker NativeDatePicker(this IServiceProvider services) =>
-        services.GetRequiredService<INativeDatePicker>();
-#endif
 }
