@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <TargetFrameworks
-      Condition="'$(NETCoreSdkVersion)' != '' and $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '10.0.100'))"
-      >net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Version>0.1.0-preview.10</Version>
     <Authors>DotNative</Authors>
     <Description>Optional DotNative iOS device information plugin; native code stays outside core.</Description>
@@ -34,7 +31,7 @@
   <ItemGroup>
     <PackageReference
       Include="Microsoft.Extensions.DependencyInjection.Abstractions"
-      Version="9.0.16"
+      Version="10.0.0"
     />
   </ItemGroup>
   <Import Project="build/PluginAuthoring.props" />
