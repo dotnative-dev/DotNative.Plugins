@@ -1,6 +1,6 @@
 # DotNative.SecureStorage
 
-## Standalone SDK API (preview.18 candidate)
+## Standalone SDK API (preview.18)
 
 Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
 host. Register once on the UI thread after the owning window/root is ready:
@@ -19,7 +19,7 @@ with `PluginImplementations.Register<ISecureStorage>(() => new AppSecureStorage(
 returned registration alive while it is needed. An application implementation can
 be a partial class split across platform files.
 
-This migration requires the matching SDK preview.18 candidate. Packages are not
+This migration requires the matching SDK preview.18. Packages are not
 published to nuget.org. See the [SDK migration and runtime evidence](https://github.com/kantagara/DotNative.Plugins/pull/1)
 for exact tested hosts and platform limitations. Existing DI APIs remain available.
 
@@ -83,19 +83,7 @@ The getter calls `GetRequiredService<ISecureStorage>()` on every access, preserv
 DI lifetimes and the usual missing-registration error. Register the plugin with
 `AddSecureStorage(...)` before building the provider.
 
-A `net10.0` application uses the property syntax with C# 14 or later. A
-`net9.0` application uses only the method equivalent:
-
-```csharp
-var plugin = services.SecureStorage();
-```
-
-The package contains separate `net9.0` and `net10.0` assemblies. NuGet selects
-the assembly matching the application target framework. `NET10_0_OR_GREATER`
-selects the property; the `#else` branch selects the method.
-
-Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
-builds only `net9.0`; it does not produce the .NET 10 assembly.
+Use the .NET 10 SDK and C# 14 service properties.
 
 ## Native build integration
 
@@ -123,7 +111,7 @@ value, fully stop the app, launch it again, read it, and delete it. Exercise
 missing keys, empty strings, read-all, delete-all, cancellation, namespace
 isolation and unavailable protected storage as well.
 
-C# builds for net9.0/net10.0 and native compilation are distinct from runtime
+C# builds for net10.0 and native compilation are distinct from runtime
 verification. Desktop runtime evidence is described above. The new Android/iOS
 backends need device/simulator runtime verification; compilation alone does not
 establish Keystore/Keychain persistence or device behavior.
@@ -174,5 +162,4 @@ last-created application is used. Independent threads should receive an explicit
 Do not retain it beyond its application session. Static calls use the default namespace
 and do not resolve custom DI registrations. Constructor injection remains available.
 
-This API requires the matching framework source containing `PluginRuntime`; older
-published framework packages do not provide it yet.
+This package requires the matching preview.18 standalone SDK.
