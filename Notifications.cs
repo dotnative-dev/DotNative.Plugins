@@ -18,12 +18,13 @@ public static class LocalNotificationsServices
 {
     public static IServiceCollection AddLocalNotifications(this IServiceCollection services)
     {
+        services.AddNotificationApi();
         services.TryAddSingleton<ILocalNotifications, NativeNotifications>();
         return services;
     }
 }
 
-internal sealed class NativeNotifications(IPlatformChannels channels) : ILocalNotifications
+internal sealed class NativeNotifications(INotificationApi api) : ILocalNotifications
 {
     public Task ShowAsync(
         int id,
@@ -37,17 +38,17 @@ internal sealed class NativeNotifications(IPlatformChannels channels) : ILocalNo
         ArgumentException.ThrowIfNullOrWhiteSpace(body);
         if (title.Length > 256 || body.Length > 4096)
             throw new ArgumentOutOfRangeException(nameof(body));
-        return channels
-            .Get("dotnative.local-notifications")
-            .InvokeAsync(
-                "show",
-                new Dictionary<string, object?>
-                {
-                    ["id"] = id,
-                    ["title"] = title,
-                    ["body"] = body,
-                },
-                cancellationToken
-            );
+        return api.ShowAsync(id, title, body, cancellationToken);
     }
+}
+
+[NativeChannel("dotnative.local-notifications", Version = 1)]
+internal interface INotificationApi
+{
+    Task ShowAsync(
+        int id,
+        string title,
+        string body,
+        CancellationToken cancellationToken = default
+    );
 }
