@@ -166,6 +166,21 @@ published framework packages do not provide it yet.
 
 ## .NET 10 host selection
 
-The root project uses typed DotNative channels with a framework checkout. The GitHub release package is built from `Standalone/` for the separate plugin SDK. Its native channel handlers target that SDK’s wire protocol. Choose one host implementation per application. See [standalone host examples](Standalone/README.md).
+The root project builds the framework package. The historical GitHub release
+`DotNative.SecureStorage@0.1.0-preview.18` used the standalone SDK. The
+`Standalone/` project now packs as `DotNative.SecureStorage.Standalone`.
+Its namespace and assembly name remain unchanged. Select one host per app.
+See [standalone host examples](Standalone/README.md).
 
 For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack Standalone/DotNative.SecureStorage.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
+
+## Framework package
+
+Build the framework candidate with `dotnet pack DotNative.SecureStorage.csproj -c Release -o ../feed`.
+With that folder registered as a NuGet source, run
+`dotnative plugin add DotNative.SecureStorage@0.1.0-preview.19` in a DotNative app using the development CLI.
+For the rc.5 CLI, append `--registration DotNative.SecureStorage.AddSecureStorage`.
+This package uses the DotNative framework's service types. Do not add
+`DotNative.Plugins.Core` from the standalone SDK to the same app.
+
+Run `DOTNATIVE_STANDALONE_FEED=/absolute/path/to/feed bash tests/pack.sh` to check both host packages and the standalone build import.

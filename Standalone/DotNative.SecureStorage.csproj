@@ -5,7 +5,8 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0-preview.18</Version>
+    <PackageId>DotNative.SecureStorage.Standalone</PackageId>
+    <Version>0.1.0-preview.19</Version>
     <RepositoryUrl>https://github.com/kantagara/DotNative.SecureStorage</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginEntry>SecureStoragePlugin</DotNativePluginEntry>
@@ -30,7 +31,7 @@
   </ItemGroup>
   <Import Project="../build/PluginAuthoring.props" />
   <Import Project="../build/PluginAuthoring.targets" />
-  <Import Project="buildTransitive/DotNative.SecureStorage.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
+  <Import Project="buildTransitive/DotNative.SecureStorage.Standalone.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
     <SupportedOSPlatformVersion>30.0</SupportedOSPlatformVersion>
   </PropertyGroup>

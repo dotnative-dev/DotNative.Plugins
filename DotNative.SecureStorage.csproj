@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0-preview.5</Version>
+    <Version>0.1.0-preview.19</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginEntry>SecureStoragePlugin</DotNativePluginEntry>
     <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"

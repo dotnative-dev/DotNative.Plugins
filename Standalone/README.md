@@ -1,8 +1,10 @@
 # DotNative.SecureStorage
 
-## Standalone SDK API (preview.18)
+## Standalone SDK API
 
-Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
+Use `DotNative.SecureStorage.Standalone` with the standalone SDK. The package name changed after preview.18. The assembly and API names are unchanged.
+
+Reference this package and the MAUI, Avalonia or Uno adapter, or use a compatible standalone
 host. Register once on the UI thread after the owning window/root is ready:
 
 ```csharp
