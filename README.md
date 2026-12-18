@@ -69,3 +69,9 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 `AddFilePicker(...)` before building the provider.
 
 Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
+
+## .NET 10 host selection
+
+The root project uses typed DotNative channels with a framework checkout. The GitHub release package is built from `Standalone/` for the separate plugin SDK. Its native channel handlers target that SDK’s wire protocol. Choose one host implementation per application. Desktop file and folder paths and multiple selection are available in the framework project. The standalone SDK exposes single-file selection. See [standalone host examples](Standalone/README.md).
+
+For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack Standalone/DotNative.FilePicker.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
