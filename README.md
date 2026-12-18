@@ -44,3 +44,15 @@ C# channel interface, run `dotnative plugin generate --project .` and commit
 both bindings with `dotnative/contracts.lock`. Run `bash tests/pack.sh` to
 check their hashes in the package. In a consuming app, run `dotnet restore`
 after adding or updating the package, then rebuild the native app.
+
+## Native declarations
+
+The iOS picker needs a camera purpose. Add it to a compiled app file such as `Configuration/Privacy.cs`. The Android intent needs no CAMERA declaration.
+
+```csharp
+using DotNative.Plugins;
+
+[assembly: CameraUsage("Take a photo to attach to a message.")]
+```
+
+Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
