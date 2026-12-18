@@ -1,9 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <TargetFrameworks
-      Condition="'$(NETCoreSdkVersion)' != '' and $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '10.0.100'))"
-      >net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">../dotNative</DotNativeSourceRoot>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -13,13 +11,13 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference
-      Include="../dotNative/src/DotNative/DotNative.csproj"
-      Condition="Exists('../dotNative/src/DotNative/DotNative.csproj')"
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-preview.10"
-      Condition="!Exists('../dotNative/src/DotNative/DotNative.csproj')"
+      Version="0.1.0-rc.5"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <None Remove="Platform/**/*;buildTransitive/**/*" />
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
