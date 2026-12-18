@@ -1,6 +1,6 @@
 # DotNative.FilePicker
 
-## Standalone SDK API (preview.18 candidate)
+## Standalone SDK API (preview.18)
 
 Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
 host. Register once on the UI thread after the owning window/root is ready:
@@ -23,7 +23,7 @@ with `PluginImplementations.Register<IFilePicker>(() => new AppFilePicker())`; k
 returned registration alive while it is needed. An application implementation can
 be a partial class split across platform files.
 
-This migration requires the matching SDK preview.18 candidate. Packages are not
+This migration requires the matching SDK preview.18. Packages are not
 published to nuget.org. See the [SDK migration and runtime evidence](https://github.com/kantagara/DotNative.Plugins/pull/1)
 for exact tested hosts and platform limitations. Existing DI APIs remain available.
 
@@ -88,16 +88,4 @@ The getter calls `GetRequiredService<IFilePicker>()` on every access, preserving
 DI lifetimes and the usual missing-registration error. Register the plugin with
 `AddFilePicker(...)` before building the provider.
 
-A `net10.0` application uses the property syntax with C# 14 or later. A
-`net9.0` application uses only the method equivalent:
-
-```csharp
-var plugin = services.FilePicker();
-```
-
-The package contains separate `net9.0` and `net10.0` assemblies. NuGet selects
-the assembly matching the application target framework. `NET10_0_OR_GREATER`
-selects the property; the `#else` branch selects the method.
-
-Build and pack both targets with .NET 10 SDK. A source build using .NET 9 SDK
-builds only `net9.0`; it does not produce the .NET 10 assembly.
+Use the .NET 10 SDK and C# 14 service properties.
