@@ -75,3 +75,7 @@ Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 The root project uses typed DotNative channels with a framework checkout. The GitHub release package is built from `Standalone/` for the separate plugin SDK. Its native channel handlers target that SDK’s wire protocol. Choose one host implementation per application. Desktop file and folder paths and multiple selection are available in the framework project. The standalone SDK exposes single-file selection. See [standalone host examples](Standalone/README.md).
 
 For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack Standalone/DotNative.FilePicker.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
+
+## Desktop dialogs in the framework project
+
+Use `await services.FilePicker.PickFilePathAsync()` or `await services.FilePicker.PickFolderAsync()` for a local desktop path. Both return null on dismissal. Use `PickManyAsync()` for scoped streams and dispose every selected file. Paths require macOS, Windows or Linux. The standalone SDK package only offers single-file selection.
