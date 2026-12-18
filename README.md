@@ -77,3 +77,16 @@ with `dotnative/contracts.lock`. Check freshness with
 `dotnative plugin generate --project . --check` and verify the packaged
 files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
 after changing the package reference, then rebuild the native host.
+
+## Native declarations
+
+This plugin links AVFoundation, UserNotifications and CoreLocation on iOS. It adds no blanket permissions. If the app directly requests camera access, declare that use in a compiled app file such as `Configuration/Privacy.cs`.
+
+```csharp
+using DotNative.Plugins;
+
+[assembly: AndroidPermission("camera")]
+[assembly: CameraUsage("Scan a ticket at check-in.")]
+```
+
+Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
