@@ -6,6 +6,14 @@ Native service plugins for .NET applications. Write Kotlin for Android, Swift fo
 
 **Preview distribution through GitHub Releases; no packages are published to nuget.org.** See [download and isolated sample instructions](docs/github-preview.md). Native view embedding is outside the current scope. Firebase Remote Config is one implemented plugin, not the entire Firebase SDK.
 
+## SDK and consumer requirements
+
+This source tree targets .NET 10 throughout, including the build tools and
+generated plugins. Use a stable .NET 10 SDK and the matching platform workloads.
+Retarget consuming applications before using packages built from this branch.
+Keep the platform suffix, for example `net10.0-android` or `net10.0-ios`.
+Already published preview archives retain their original targets.
+
 ## Application code
 
 Reference the plugin package and the adapter for your framework. Once the application's window/root view is ready, on its UI thread:
@@ -23,10 +31,12 @@ MAUI uses a page's `Loaded` event, Avalonia uses an opened window or attached ro
 
 ## Create a plugin without the DotNative CLI
 
-After downloading the GitHub preview packages (or building them locally):
+For the .NET 10 template, build the packages from this checkout. Use a fresh
+NuGet cache when testing local builds that share a version with an older preview.
 
 ```sh
-dotnet new install ./artifacts/standalone-plugins/packages/DotNative.Plugins.Templates.0.1.0-preview.17.nupkg
+bash scripts/pack-standalone-plugins.sh
+dotnet new install ./artifacts/standalone-plugins/packages/DotNative.Plugins.Templates.0.1.0-preview.18.nupkg
 dotnet new dotnative-plugin -n Acme.NativeInfo
 ```
 

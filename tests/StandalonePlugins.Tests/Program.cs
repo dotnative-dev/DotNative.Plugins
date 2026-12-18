@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using DotNative;
 using DotNative.Plugins;
@@ -6,6 +8,15 @@ using StandalonePlugins;
 
 try
 {
+    // Older previews can restore successfully on .NET 10 from a stale NuGet cache.
+    foreach (var type in new[] { typeof(PluginCodec), typeof(NativePluginConnection), typeof(NativeProbe) })
+    {
+        var target = type.Assembly.GetCustomAttribute<TargetFrameworkAttribute>()?.FrameworkName;
+        Check(
+            target == ".NETCoreApp,Version=v10.0",
+            $"{type.Assembly.GetName().Name} targets {target}. Repack and restore with a fresh cache."
+        );
+    }
     Check(
         (string)PluginCodec.Decode(PluginCodec.Encode("round trip"))! == "round trip",
         "Codec round trip"

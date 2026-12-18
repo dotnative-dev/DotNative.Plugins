@@ -9,6 +9,8 @@ A native service plugin with a static C# API. No Rust and no UI framework depend
 - `example-maui/` connects a MAUI Android/iOS host once and calls the static API.
 - `example-standalone/` runs the native code in a desktop console application.
 
+Use the .NET 10 SDK. The plugin targets `net10.0` and the MAUI example needs the corresponding Android or iOS workload.
+
 Configure a NuGet source containing the SDK preview packages before building.
 Download preview packages from https://github.com/kantagara/DotNative.Plugins/releases and add that folder as a NuGet source alongside nuget.org. They are not published to nuget.org.
 

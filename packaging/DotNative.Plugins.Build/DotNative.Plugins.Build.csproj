@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Version>0.1.0-preview.18</Version>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
@@ -16,13 +16,13 @@
     />
     <ItemGroup>
       <None
-        Include="../../tools/DotNative.NativeBuild/bin/Release/net9.0/DotNative.NativeBuild.*"
+        Include="../../tools/DotNative.NativeBuild/bin/Release/$(TargetFramework)/DotNative.NativeBuild.*"
         Exclude="**/*.pdb"
         Pack="true"
         PackagePath="tools/NativeBuild"
       />
       <None
-        Include="../../tools/DotNative.Plugins.Build/bin/Release/net9.0/DotNative.Plugins.Build.*"
+        Include="../../tools/DotNative.Plugins.Build/bin/Release/$(TargetFramework)/DotNative.Plugins.Build.*"
         Exclude="**/*.pdb"
         Pack="true"
         PackagePath="tools/Build"
