@@ -84,3 +84,12 @@ using DotNative.Plugins;
 ```
 
 Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
+
+## Framework package
+
+Build the framework candidate with `dotnet pack DotNative.Geolocator.csproj -c Release -o ../feed`.
+With that folder registered as a NuGet source, run
+`dotnative plugin add DotNative.Geolocator@0.1.0-preview.19` in a DotNative app using the development CLI.
+For the rc.5 CLI, append `--registration DotNative.Geolocator.AddGeolocator`.
+This package uses the DotNative framework's service types. Do not add
+`DotNative.Plugins.Core` from the standalone SDK to the same app.
