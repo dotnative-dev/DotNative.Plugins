@@ -1,143 +1,84 @@
 import AVFoundation
 import CoreLocation
 import Foundation
-import UserNotifications
+@preconcurrency import UserNotifications
 
-@MainActor final class PermissionsPlugin: NSObject, @preconcurrency CLLocationManagerDelegate {
-    private static var instance: PermissionsPlugin?
+@MainActor
+final class PermissionsPlugin: NSObject, PermissionApi, @preconcurrency CLLocationManagerDelegate {
     private var locationManager: CLLocationManager?
-    private var locationReply: PluginReply?
-    static func register() {
-        if instance == nil {
-            instance = PermissionsPlugin()
-        }
-    }
+    private var reply: CheckedContinuation<String, Error>?
+    private var requestId: UUID?
 
-    private override init() {
-        super.init()
-        let channel = NativeChannels.channel("dotnative.permissions")
-        channel.handle("check") {
-            [weak self] args, reply in
-            self?.check(args, reply)
-                ?? reply.failure("unavailable", "Permission plugin is unavailable")
-        }
-        channel.handle("request") {
-            [weak self] args, reply in
-            self?.request(args, reply)
-                ?? reply.failure("unavailable", "Permission plugin is unavailable")
-        }
-    }
+    static func register() { PermissionApiChannel.register(PermissionsPlugin()) }
 
-    private func permission(_ arguments: PluginValue) throws -> String {
-        guard let value = arguments.fields["permission"]?.string,
-            ["camera", "microphone", "location", "notifications"].contains(value)
-        else {
-            throw CocoaError(.coderInvalidValue)
-        }
-        return value
-    }
-
-    private func check(_ arguments: PluginValue, _ reply: PluginReply) {
-        do {
-            switch try permission(arguments) {
-            case "camera":
-                reply.success(
-                    .string(Self.status(AVCaptureDevice.authorizationStatus(for: .video))))
-            case "microphone":
-                reply.success(
-                    .string(Self.status(AVCaptureDevice.authorizationStatus(for: .audio))))
-            case "location": reply.success(.string(locationStatus(currentLocationStatus())))
-            case "notifications":
-                UNUserNotificationCenter.current().getNotificationSettings {
-                    settings in
-                    let result =
-                        settings.authorizationStatus == .authorized
-                            || settings.authorizationStatus == .provisional
-                        ? "granted"
-                        : settings.authorizationStatus == .notDetermined
-                            ? "notDetermined" : "denied"
-                    Task {
-                        @MainActor in reply.success(.string(result))
-                    }
-                }
-            default: reply.failure("unsupported", "Permission is not supported")
+    func check(permission: String) async throws -> String {
+        switch permission {
+        case "camera", "microphone":
+            return Self.status(
+                AVCaptureDevice.authorizationStatus(for: permission == "camera" ? .video : .audio))
+        case "location": return locationStatus(currentLocationStatus())
+        case "notifications":
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: return "granted"
+            case .notDetermined: return "notDetermined"
+            default: return "denied"
             }
-        } catch {
-            reply.failure("invalid_permission", "Unknown permission name")
+        default: throw ChannelFailure("invalid_permission", "Unknown permission")
         }
     }
 
-    private func request(_ arguments: PluginValue, _ reply: PluginReply) {
-        do {
-            switch try permission(arguments) {
-            case "camera":
-                AVCaptureDevice.requestAccess(for: .video) {
-                    granted in
-                    Task {
-                        @MainActor in reply.success(.string(granted ? "granted" : "denied"))
-                    }
-                }
-            case "microphone":
-                AVCaptureDevice.requestAccess(for: .audio) {
-                    granted in
-                    Task {
-                        @MainActor in reply.success(.string(granted ? "granted" : "denied"))
-                    }
-                }
-            case "location":
-                let current = currentLocationStatus()
-                if current != .notDetermined {
-                    reply.success(.string(locationStatus(current)))
-                    return
-                }
-                guard locationReply == nil else {
-                    reply.failure("busy", "A location permission request is already pending")
-                    return
-                }
-                let manager = CLLocationManager()
-                locationManager = manager
-                locationReply = reply
-                manager.delegate = self
-                reply.onCancel = {
-                    [weak self] in
-                    Task {
-                        @MainActor in
-                        self?.locationReply = nil
-                        self?.locationManager?.delegate = nil
-                        self?.locationManager = nil
-                    }
-                }
-                manager.requestWhenInUseAuthorization()
-            case "notifications":
-                UNUserNotificationCenter.current().requestAuthorization(options: [
-                    .alert, .sound, .badge,
-                ]) {
-                    granted, error in
-                    Task {
-                        @MainActor in
-                        if let error {
-                            reply.failure("permission_failed", error.localizedDescription)
-                        } else {
-                            reply.success(.string(granted ? "granted" : "denied"))
-                        }
-                    }
-                }
-            default: reply.failure("unsupported", "Permission is not supported")
+    func request(permission: String) async throws -> String {
+        try Task.checkCancellation()
+        switch permission {
+        case "camera", "microphone":
+            _ = await AVCaptureDevice.requestAccess(for: permission == "camera" ? .video : .audio)
+            return try await check(permission: permission)
+        case "notifications":
+            do {
+                let granted = try await UNUserNotificationCenter.current().requestAuthorization(
+                    options: [.alert, .sound, .badge])
+                return granted ? "granted" : "denied"
+            } catch { throw ChannelFailure("permission_failed", error.localizedDescription) }
+        case "location":
+            let current = currentLocationStatus()
+            if current != .notDetermined { return locationStatus(current) }
+            guard reply == nil else {
+                throw ChannelFailure("busy", "Location permission request pending")
             }
-        } catch {
-            reply.failure("invalid_permission", "Unknown permission name")
+            let id = UUID()
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let manager = CLLocationManager()
+                    locationManager = manager
+                    reply = continuation
+                    requestId = id
+                    manager.delegate = self
+                    manager.requestWhenInUseAuthorization()
+                }
+            } onCancel: {
+                Task { @MainActor in
+                    if self.requestId == id { self.finish(.failure(CancellationError())) }
+                }
+            }
+        default: throw ChannelFailure("invalid_permission", "Unknown permission")
         }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let status = manager.authorizationStatus
-        guard status != .notDetermined, let reply = locationReply else {
+        guard manager === locationManager, manager.authorizationStatus != .notDetermined else {
             return
         }
-        locationReply = nil
+        finish(.success(locationStatus(manager.authorizationStatus)))
+    }
+
+    private func finish(_ result: Result<String, Error>) {
         locationManager?.delegate = nil
         locationManager = nil
-        reply.success(.string(locationStatus(status)))
+        requestId = nil
+        let continuation = reply
+        reply = nil
+        continuation?.resume(with: result)
     }
 
     private func locationStatus(_ status: CLAuthorizationStatus) -> String {

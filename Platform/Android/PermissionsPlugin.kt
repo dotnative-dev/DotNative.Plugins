@@ -1,119 +1,74 @@
 package com.dotnative.plugins
 
-import android.Manifest
+import android.Manifest.permission.*
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 
-class PermissionsPlugin(private val activity: Activity) {
-
-    private data class Request(val permission: String, val reply: PluginReply)
-
-    private val pending = mutableMapOf<Int, Request>()
+class PermissionsPlugin(private val activity: Activity) : PermissionApi {
+    private data class Request(val code: Int, val name: String, val result: NativeResult<String>)
+    private var pending: Request? = null
     private val asked = mutableSetOf<String>()
-    private val permissionListener: (Int, Array<String>, IntArray) -> Boolean =
-        { code, permissions, grants ->
-            val request = pending.remove(code)
-            if (request == null) false
-            else {
-
-                val granted = grants.firstOrNull() == PackageManager.PERMISSION_GRANTED
-                val permanent =
-                    !granted &&
-                        asked.contains(request.permission) &&
-                        !activity.shouldShowRequestPermissionRationale(request.permission)
-                request.reply.success(
-                    if (granted) "granted" else if (permanent) "permanentlyDenied" else "denied",
-                )
-                true
-            }
+    private var nextCode = 0x6100
+    private val listener: (Int, Array<String>, IntArray) -> Boolean = { code, names, grants ->
+        val request = pending
+        if (request == null || request.code != code) false
+        else {
+            pending = null
+            if (names.isNotEmpty() && grants.isNotEmpty()) asked.add(request.name)
+            request.result.success(status(request.name))
+            true
         }
+    }
 
     init {
-
-        NativeChannels.permissionResultListeners.add(permissionListener)
-        val channel = NativeChannels.channel("dotnative.permissions")
-        channel.onDetach = {
-            NativeChannels.permissionResultListeners.remove(permissionListener)
-            pending.values.forEach {
-                it.reply.cancel()
-            }
-            pending.clear()
-        }
-        channel.handle("check") { args, reply ->
-            status(kind(args), reply)
-        }
-        channel.handle("request") { args, reply ->
-            request(kind(args), reply)
+        PermissionApiChannel.register(this)
+        NativeChannels.permissionResultListeners.add(listener)
+        NativeChannels.channel(PermissionApiChannel.contract.name).onDetach = {
+            NativeChannels.permissionResultListeners.remove(listener)
+            pending = null
         }
     }
 
-    private fun kind(args: Any?): String {
-
-        val value =
-            (args as? Map<*, *>)?.get("permission") as? String ?: error("Expected permission name")
-        require(value in setOf("camera", "microphone", "location", "notifications")) {
-            "Unsupported permission"
-        }
-        return value
+    private fun name(kind: String) = when (kind) {
+        "camera" -> CAMERA
+        "microphone" -> RECORD_AUDIO
+        "location" -> ACCESS_FINE_LOCATION
+        "notifications" -> if (Build.VERSION.SDK_INT >= 33) POST_NOTIFICATIONS else ""
+        else -> throw NativeChannelException("invalid_permission", "Unknown permission")
     }
 
-    private fun manifestPermission(kind: String): String =
-        when (kind) {
-            "camera" -> Manifest.permission.CAMERA
-            "microphone" -> Manifest.permission.RECORD_AUDIO
-            "location" -> Manifest.permission.ACCESS_FINE_LOCATION
-            "notifications" ->
-                if (Build.VERSION.SDK_INT >= 33) "android.permission.POST_NOTIFICATIONS" else ""
-            else -> error("Unsupported permission")
-        }
-
-    private fun status(kind: String, reply: PluginReply) {
-
-        val permission = manifestPermission(kind)
-        if (permission.isEmpty() || Build.VERSION.SDK_INT < 23) {
-
-            reply.success("granted")
-            return
-        }
-        if (activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-
-            reply.success("granted")
-        } else {
-
-            val permanent =
-                asked.contains(permission) &&
-                    !activity.shouldShowRequestPermissionRationale(permission)
-            reply.success(if (permanent) "permanentlyDenied" else "denied")
-        }
+    private fun status(name: String): String {
+        if (name.isEmpty() || Build.VERSION.SDK_INT < 23 ||
+            activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED ||
+            (name == ACCESS_FINE_LOCATION &&
+                activity.checkSelfPermission(ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        ) return "granted"
+        if (name in asked && !activity.shouldShowRequestPermissionRationale(name)) return "permanentlyDenied"
+        return "denied"
     }
 
-    private fun request(kind: String, reply: PluginReply) {
+    override fun check(permission: String, result: NativeResult<String>) {
+        result.success(status(name(permission)))
+    }
 
-        val permission = manifestPermission(kind)
-        if (permission.isEmpty() || Build.VERSION.SDK_INT < 23) {
-
-            reply.success("granted")
+    override fun request(permission: String, result: NativeResult<String>) {
+        val key = name(permission)
+        if (status(key) == "granted") {
+            result.success("granted")
             return
         }
-        if (activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-
-            reply.success("granted")
-            return
-        }
-        val code = NativeChannels.allocateRequestCode()
-        pending[code] = Request(permission, reply)
-        asked.add(permission)
-        reply.onCancel = {
-            pending.remove(code)
-        }
+        if (pending != null) throw NativeChannelException("busy", "A permission request is pending")
+        val names = if (key == ACCESS_FINE_LOCATION) arrayOf(ACCESS_COARSE_LOCATION, key) else arrayOf(key)
+        val code = nextCode++
+        if (nextCode > 0x7fff) nextCode = 0x6100
+        pending = Request(code, key, result)
+        result.onCancel { if (pending?.code == code) pending = null }
         try {
-
-            NativeChannels.requestPermissions(activity, code, arrayOf(permission))
+            activity.requestPermissions(names, code)
         } catch (error: Exception) {
-
-            pending.remove(code)
-            reply.failure("permission_unavailable", error.message ?: "Could not request permission")
+            pending = null
+            throw NativeChannelException("permission_unavailable", error.message ?: "Cannot request permission")
         }
     }
 }

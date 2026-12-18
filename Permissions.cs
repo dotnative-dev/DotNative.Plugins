@@ -37,46 +37,43 @@ public static class PermissionsServices
 {
     public static IServiceCollection AddPermissions(this IServiceCollection services)
     {
+        services.AddPermissionApi();
         services.TryAddSingleton<IPermissions, ChannelPermissions>();
         return services;
     }
 }
 
-internal sealed class ChannelPermissions(IPlatformChannels channels) : IPermissions
+internal sealed class ChannelPermissions(IPermissionApi api) : IPermissions
 {
-    private MethodChannel Channel => channels.Get("dotnative.permissions");
-
     public Task<PermissionStatus> CheckAsync(
         PermissionKind permission,
         CancellationToken cancellationToken = default
-    ) => Read("check", permission, cancellationToken);
+    ) => Read(api.CheckAsync, permission, cancellationToken);
 
     public Task<PermissionStatus> RequestAsync(
         PermissionKind permission,
         CancellationToken cancellationToken = default
-    ) => Read("request", permission, cancellationToken);
+    ) => Read(api.RequestAsync, permission, cancellationToken);
 
     private async Task<PermissionStatus> Read(
-        string method,
+        Func<string, CancellationToken, Task<string>> call,
         PermissionKind permission,
         CancellationToken token
     )
     {
-        var result = await Channel
-            .InvokeAsync(
-                method,
-                new Dictionary<string, object?>
-                {
-                    ["permission"] = permission.ToString().ToLowerInvariant(),
-                },
-                token
-            )
+        if (!Enum.IsDefined(permission))
+            throw new ArgumentOutOfRangeException(nameof(permission));
+        var text = await call(permission.ToString().ToLowerInvariant(), token)
             .ConfigureAwait(false);
-        if (
-            result is not string text
-            || !Enum.TryParse<PermissionStatus>(text, true, out var status)
-        )
+        if (!Enum.TryParse<PermissionStatus>(text, true, out var status) || !Enum.IsDefined(status))
             throw new InvalidDataException("Invalid permission response.");
         return status;
     }
+}
+
+[NativeChannel("dotnative.permissions", Version = 1)]
+internal interface IPermissionApi
+{
+    Task<string> CheckAsync(string permission, CancellationToken cancellationToken = default);
+    Task<string> RequestAsync(string permission, CancellationToken cancellationToken = default);
 }

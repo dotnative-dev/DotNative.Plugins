@@ -1,35 +1,10 @@
 # DotNative.Permissions
 
-## Standalone SDK API (preview.18 candidate)
-
-Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
-host. Register once on the UI thread after the owning window/root is ready:
-
-```csharp
-using DotNative.Plugins;
-using DotNative.Permissions;
-
-PluginHost.Register();
-var status = await Permissions.RequestAsync(PermissionKind.Camera, cancellationToken);
-```
-
-Static calls do not require DI. Applications may supply their own implementation
-with `PluginImplementations.Register<IPermissions>(() => new AppPermissions())`; keep the
-returned registration alive while it is needed. An application implementation can
-be a partial class split across platform files.
-
-This migration requires the matching SDK preview.18 candidate. Packages are not
-published to nuget.org. See the [SDK migration and runtime evidence](https://github.com/kantagara/DotNative.Plugins/pull/1)
-for exact tested hosts and platform limitations. Existing DI APIs remain available.
-
-Built-in native implementations support Android/iOS. Desktop applications must
-provide their own implementation through the registration above.
-
-## Existing API and platform details
-
 Checks and requests four runtime permissions on Android and iOS.
 
 ```csharp
+using DotNative.Permissions;
+
 builder.Services.AddPermissions();
 var permissions = services.Permissions;
 var status = await permissions.RequestAsync(PermissionKind.Camera, cancellationToken);
@@ -41,19 +16,19 @@ if (status == PermissionStatus.Granted)
 
 Supported kinds are camera, microphone, foreground location, and notifications.
 Statuses are `Granted`, `Denied`, `Restricted`, `PermanentlyDenied`, and
-`NotDetermined`. Android distinguishes permanent denial after a request. iOS
+`NotDetermined`. Android infers permanent denial after a request in the current activity. iOS
 reports denial but does not distinguish permanent denial from a regular denial.
 
 | Platform | Status |
 | --- | --- |
-| Android | Camera, microphone, fine location and notifications (API 33+) |
+| Android | Camera, microphone, foreground location and notifications (API 33+) |
 | iOS | Camera, microphone, when-in-use location and user notifications |
 | macOS | Not implemented |
 | Windows | Not implemented |
 | Linux | Not implemented |
 
 Declare only the Android permissions the app uses in its manifest. Camera,
-record audio, fine location, and Android 13+ notifications require the matching
+record audio, foreground location, and Android 13+ notifications require the matching
 `uses-permission` entries. On iOS, provide `NSCameraUsageDescription`,
 `NSMicrophoneUsageDescription`, and `NSLocationWhenInUseUsageDescription` when
 requesting those capabilities. DotNative does not inject permission declarations
@@ -78,8 +53,27 @@ This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
 
-## .NET 10 host selection
+## Migrating from the standalone SDK
 
-The default build targets standalone hosts. Set `DotNativeSourceRoot` to a framework checkout to use its channels and the DI API instead. Static registration overrides belong to the standalone SDK.
+This branch targets DotNative hosts. Replace `PluginHost.Register()` and
+static `Permissions` calls with `builder.Services.AddPermissions()` and
+`services.Permissions`. Register an `IPermissions` implementation in DI before
+calling `AddPermissions()` to supply your own service. Standalone SDK adapters
+are unsupported on this branch.
 
-For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack DotNative.Permissions.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
+Use `await permissions.CheckAsync(PermissionKind.Camera, cancellationToken)`
+to inspect status without opening a prompt. Only request access in response
+to a user action. Cancelling a pending call cannot undo a system decision.
+
+For Android location requests, declare both `ACCESS_COARSE_LOCATION` and
+`ACCESS_FINE_LOCATION`. An approximate grant counts as `Granted` for
+`PermissionKind.Location`. A precise location request may still fail.
+
+## Generated native bindings
+
+The C# channel interface defines the wire format. After changing it, run
+`dotnative plugin generate --project .` and commit the generated sources
+with `dotnative/contracts.lock`. Check freshness with
+`dotnative plugin generate --project . --check` and verify the packaged
+files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
+after changing the package reference, then rebuild the native host.
