@@ -25,4 +25,4 @@ prompt that can be dismissed before the system records an answer.
 Import `DotNative.AppTrackingTransparency` and register
 `AddAppTrackingTransparency()` before building the provider.
 `services.AppTrackingTransparency` is the C# 14 property on `net10.0`.
-`services.AppTrackingTransparency()` is the method on `net9.0`.
+Build and pack this version with the .NET 10 SDK. Use the property instead of the legacy method.
