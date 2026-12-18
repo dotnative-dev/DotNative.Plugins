@@ -3,16 +3,10 @@
 Keep public interfaces, registration methods and native handlers readable with
 separate declarations, expanded blocks and consistent indentation.
 
-Every DI plugin exposes exactly one service accessor per target framework. Put
-the `IServiceProvider` extension property inside `#if NET10_0_OR_GREATER` and its
-`Plugin()` extension method inside `#else`. The `net10.0` assembly requires C# 14
-and uses the property; `net9.0` uses the method. Resolve through
-`GetRequiredService<T>()` each time; never cache resolved services globally.
-NuGet selects the assembly according to the consuming application target.
-
-Build and pack both targets with .NET 10 SDK. Source builds with .NET 9 SDK
-build only `net9.0`. Keep the standard SDK language defaults. A `net10.0` build
-with an older language override reports DNPLUGIN002 before compilation.
+Target only `net10.0` with the .NET 10 SDK and C# 14. Resolve the dependency
+through an `IServiceProvider` extension property on each access to preserve
+the registered DI lifetime. Run `dotnet pack -c Release` and check that the
+package contains only the .NET 10 assembly under `lib/`.
 
 The project owns plugin metadata. `build/PluginAuthoring.targets` generates the
 NuGet plugin manifest during packing; do not maintain a second JSON manifest.
