@@ -2,138 +2,123 @@ package com.dotnative.plugins
 
 import android.Manifest
 import android.app.Activity
+import android.app.Application
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import com.dotnative.geolocator.LocationFix
+import com.dotnative.geolocator.PositionApi
+import com.dotnative.geolocator.PositionApiChannel
 
-class GeolocatorPlugin(private val activity: Activity) {
-
-    private val locationManager = activity.getSystemService(LocationManager::class.java)
-    private var pendingReply: PluginReply? = null
-    private var listener: LocationListener? = null
+class GeolocatorPlugin(private val activity: Activity) : PositionApi {
+    private val manager = activity.getSystemService(LocationManager::class.java)
+    private var pending: Request? = null
 
     init {
-
-        val channel = NativeChannels.channel("dotnative.geolocator")
-        channel.onReset = {
-            stop()
-        }
-        channel.handle("getCurrentPosition") { args, reply ->
-            request(args, reply)
-        }
+        PositionApiChannel.register(this)
     }
 
-    private fun request(args: Any?, reply: PluginReply) {
+    override fun getCurrentPosition(highAccuracy: Boolean, result: NativeResult<LocationFix>) {
+        if (pending != null) throw NativeChannelException("busy", "Position request pending")
+        val request = Request(true, result::success, result::failure)
+        pending = request
+        result.onCancel { request.stop() }
+        request.start(highAccuracy)
+    }
 
-        if (pendingReply != null) {
+    override fun watch(highAccuracy: Boolean, sink: NativeStreamSink<LocationFix>): NativeCancellable {
+        val request = Request(false, sink::success, sink::failure)
+        request.start(highAccuracy)
+        return NativeCancellable { request.stop() }
+    }
 
-            reply.failure("busy", "A position request is already pending")
-            return
-        }
-        val highAccuracy = (args as? Map<*, *>)?.get("highAccuracy") as? Boolean ?: false
-        val fine =
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-        val coarse =
-            activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-        if (!fine && !coarse) {
+    // A callback queued for an old request must never complete or stop its replacement.
+    private inner class Request(
+        val once: Boolean,
+        val success: (LocationFix) -> Unit,
+        val failure: (Throwable) -> Unit,
+    ) : LocationListener, Application.ActivityLifecycleCallbacks {
+        private var stopped = false
 
-            reply.failure(
-                "permission_denied",
-                "Request location permission before reading a position",
-            )
-            return
-        }
-        if (highAccuracy && !fine) {
-
-            reply.failure(
-                "permission_denied",
-                "Fine location permission is required for high accuracy",
-            )
-            return
-        }
-        try {
-
-            val providers = locationManager.getProviders(true)
-            val provider =
-                if (highAccuracy && providers.contains(LocationManager.GPS_PROVIDER))
-                    LocationManager.GPS_PROVIDER
-                else if (providers.contains(LocationManager.NETWORK_PROVIDER))
-                    LocationManager.NETWORK_PROVIDER
-                else providers.firstOrNull() ?: error("No location provider is enabled")
-            val last = locationManager.getLastKnownLocation(provider)
-            if (last != null && System.currentTimeMillis() - last.time < 30_000) {
-
-                reply.success(value(last))
-                return
-            }
-            val current =
-                object : LocationListener {
-
-                    override fun onLocationChanged(location: Location) {
-
-                        stop()
-                        reply.success(value(location))
-                    }
-
-                    @Deprecated("Deprecated by Android")
-                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) =
-                        Unit
-
-                    override fun onProviderEnabled(provider: String) = Unit
-
-                    override fun onProviderDisabled(provider: String) {
-
-                        if (pendingReply === reply) {
-
-                            stop()
-                            reply.failure("provider_disabled", "Location provider was disabled")
-                        }
+        fun start(highAccuracy: Boolean) {
+            if (stopped) return
+            try {
+                val fine = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                val coarse = activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                if (!fine && (highAccuracy || !coarse)) {
+                    fail("permission_denied", "Grant the requested location accuracy first")
+                    return
+                }
+                val providers = manager.getProviders(true)
+                val provider = when {
+                    highAccuracy && LocationManager.GPS_PROVIDER in providers -> LocationManager.GPS_PROVIDER
+                    LocationManager.NETWORK_PROVIDER in providers -> LocationManager.NETWORK_PROVIDER
+                    fine && LocationManager.GPS_PROVIDER in providers -> LocationManager.GPS_PROVIDER
+                    else -> {
+                        fail("location_unavailable", "No suitable location provider is enabled")
+                        return
                     }
                 }
-            listener = current
-            pendingReply = reply
-            reply.onCancel = {
-                stop()
+                if (once) {
+                    val last = manager.getLastKnownLocation(provider)
+                    if (last != null && System.currentTimeMillis() - last.time in 0L until 30_000L) {
+                        onLocationChanged(last)
+                        return
+                    }
+                }
+                activity.application.registerActivityLifecycleCallbacks(this)
+                manager.requestLocationUpdates(provider, if (once) 0L else 1000L, 0f, this, Looper.getMainLooper())
+            } catch (error: SecurityException) {
+                fail("permission_denied", error.message ?: "Location permission denied")
+            } catch (error: RuntimeException) {
+                fail("location_unavailable", error.message ?: "Cannot start location")
             }
-            locationManager.requestLocationUpdates(
-                provider,
-                0L,
-                0f,
-                current,
-                Looper.getMainLooper(),
-            )
-        } catch (error: SecurityException) {
+        }
 
-            reply.failure("permission_denied", error.message ?: "Location permission was denied")
-        } catch (error: Exception) {
+        fun stop() {
+            if (stopped) return
+            stopped = true
+            if (pending === this) pending = null
+            activity.application.unregisterActivityLifecycleCallbacks(this)
+            try {
+                manager.removeUpdates(this)
+            } catch (_: SecurityException) {
+                // Permission may have been revoked during an active request.
+            }
+        }
 
+        private fun fail(code: String, message: String) {
+            if (stopped) return
             stop()
-            reply.failure("location_unavailable", error.message ?: "Could not read a location")
+            failure(NativeChannelException(code, message))
         }
-    }
 
-    private fun value(location: Location): Map<String, Any?> =
-        mapOf(
-            "latitude" to location.latitude,
-            "longitude" to location.longitude,
-            "accuracy" to location.accuracy.toDouble(),
-            "altitude" to location.altitude,
-            "timestamp" to location.time,
-        )
-
-    private fun stop() {
-
-        listener?.let {
-            runCatching {
-                locationManager.removeUpdates(it)
-            }
+        override fun onLocationChanged(location: Location) {
+            if (stopped) return
+            if (once) stop()
+            success(LocationFix(location.latitude, location.longitude, location.accuracy.toDouble(),
+                location.altitude, location.time))
         }
-        listener = null
-        pendingReply = null
+
+        override fun onProviderDisabled(provider: String) =
+            fail("provider_disabled", "Location provider was disabled")
+        override fun onProviderEnabled(provider: String) = Unit
+        @Deprecated("Deprecated by Android")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+        override fun onActivityStopped(owner: Activity) {
+            if (owner === activity) fail("background", "Location requires a foreground activity")
+        }
+        override fun onActivityDestroyed(owner: Activity) = onActivityStopped(owner)
+        override fun onActivityCreated(owner: Activity, state: Bundle?) = Unit
+        override fun onActivityStarted(owner: Activity) = Unit
+        override fun onActivityResumed(owner: Activity) = Unit
+        override fun onActivityPaused(owner: Activity) = Unit
+        override fun onActivitySaveInstanceState(owner: Activity, state: Bundle) = Unit
     }
 }

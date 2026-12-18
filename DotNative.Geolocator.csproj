@@ -30,6 +30,14 @@
     <None Remove="README.md;ORIGIN.md;LICENSE" />
     <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+    <InternalsVisibleTo Include="Geolocator.Tests" />
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <Import Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+          Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')" />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>

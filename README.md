@@ -1,6 +1,6 @@
 # DotNative.Geolocator
 
-Reads the current foreground location from Android or iOS.
+Reads one position or streams foreground updates from Android or iOS.
 
 ```csharp
 builder.Services.AddGeolocator();
@@ -17,15 +17,43 @@ Cancellation stops the pending native request.
 | Platform | Status |
 | --- | --- |
 | Android | GPS/network location providers; fine or coarse runtime permission |
-| iOS | Core Location one-shot request; when-in-use authorization |
+| iOS | Core Location; when-in-use authorization |
 | macOS | Not implemented |
 | Windows | Not implemented |
 | Linux | Not implemented |
 
 Declare Android coarse/fine location in the manifest. iOS needs
-`NSLocationWhenInUseUsageDescription`. This port implements one-shot lookup only;
-continuous position streams, geofences, background location and platform-specific
-settings are not included. This independent DotNative implementation is MIT licensed.
+`NSLocationWhenInUseUsageDescription`.
+The plugin never requests authorization itself. Missing permission produces
+`PluginException` with code `permission_denied`. A second simultaneous
+one-shot request can fail with `busy`.
+
+## Foreground updates
+
+Use the same registration as for one-shot requests. With
+`Microsoft.Extensions.DependencyInjection` in scope, consume the stream inside
+an async method. Each enumeration starts its own native subscription.
+
+```csharp
+var watcher = services.GetRequiredService<IPositionWatcher>();
+await foreach (var fix in watcher.WatchAsync(cancellationToken: cancellationToken))
+{
+    Console.WriteLine($"Accuracy {fix.AccuracyMeters} m");
+    if (fix.AccuracyMeters < 20) break;
+}
+```
+
+Breaking the loop disposes the subscription. Cancel the token when leaving the
+screen. The DotNative host supplies `IApplicationLifecycle`. Moving to the
+background or stopping cancels active work. Handle cancellation or the native
+`background` error and start a new request on returning to the foreground.
+The OS controls accuracy and update frequency. Geofences and background
+tracking are unsupported.
+
+Run `dotnet run --project tests` for managed lifecycle checks and
+`bash tests/pack.sh` for packaged binding checks. After changing
+`PositionContract.cs`, run `dotnative plugin generate --project .` and
+commit both native bindings and `dotnative/contracts.lock`.
 
 ## Service access
 
