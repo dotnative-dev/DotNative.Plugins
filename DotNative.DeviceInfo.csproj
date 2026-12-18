@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>0.1.0-preview.10</Version>
+    <Version>0.1.0-preview.11</Version>
     <Authors>DotNative</Authors>
     <Description>Optional DotNative iOS device information plugin; native code stays outside core.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
