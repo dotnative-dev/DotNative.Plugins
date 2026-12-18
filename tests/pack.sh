@@ -14,6 +14,12 @@ with zipfile.ZipFile(package) as z:
         raise SystemExit(f"Unexpected library assets: {assemblies}")
     if 'dotnative/plugin.json' not in z.namelist():
         raise SystemExit("Missing DotNative plugin manifest")
+    # Check the serialized AssemblyMetadata string pair in the packaged assembly.
+    payload = z.read(assemblies[0])
+    for key, value in [('DotNative.IosFramework', 'CoreMotion')]:
+        pair = b"".join(bytes([len(part)]) + part.encode("ascii") for part in (key, value))
+        if b"\x01\x00" + pair + b"\x00\x00" not in payload:
+            raise SystemExit(f"Missing declaration {key} = {value}")
     import hashlib
     lock = z.read("dotnative/contracts.lock")
     if lock != pathlib.Path("dotnative/contracts.lock").read_bytes():

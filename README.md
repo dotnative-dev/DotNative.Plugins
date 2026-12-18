@@ -65,3 +65,9 @@ with `dotnative/contracts.lock`. Check freshness with
 `dotnative plugin generate --project . --check` and verify the packaged
 files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
 after changing the package reference, then rebuild the native host.
+
+## Native declarations
+
+This plugin links CoreMotion on iOS for its sensor APIs. No Android permission is added.
+
+Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
