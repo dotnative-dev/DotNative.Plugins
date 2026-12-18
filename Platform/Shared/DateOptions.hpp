@@ -27,11 +27,10 @@ inline std::string Format(Date date) {
 struct Options {
   Date minimum, maximum, initial;
   std::string title, confirm, cancel;
-  explicit Options(const dotnative::Value &value) {
-    const auto &map = value.As<dotnative::Value::Map>();
-    auto text = [&](const char *key) { return map.at(key).As<std::string>(); };
-    minimum=Parse(text("minimumDate")); maximum=Parse(text("maximumDate")); initial=Parse(text("initialDate"));
-    title=text("title"); confirm=text("confirmText"); cancel=text("cancelText");
+  Options(const std::string &minText, const std::string &maxText, const std::string &initialText,
+          const std::string &titleText, const std::string &confirmText, const std::string &cancelText)
+      : minimum(Parse(minText)), maximum(Parse(maxText)), initial(Parse(initialText)),
+        title(titleText), confirm(confirmText), cancel(cancelText) {
     if (initial < minimum || initial > maximum) throw std::invalid_argument("Initial date is outside the bounds");
   }
 };

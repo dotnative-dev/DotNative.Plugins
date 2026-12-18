@@ -1,46 +1,39 @@
 import AppKit
 
-@MainActor final class DotNativeNativeDatePickerPlugin: NSObject {
-  private static var instance: DotNativeNativeDatePickerPlugin?
-  static func register() { if instance == nil { instance = DotNativeNativeDatePickerPlugin() } }
+@MainActor final class DotNativeNativeDatePickerPlugin: NSObject, DateDialogApi {
   private var window: NSWindow?
-  private var pending: PluginReply?
+  private var pending: CheckedContinuation<String?, Never>?
   private let picker = NSDatePicker()
-  override init() {
-    super.init()
-    let channel = NativeChannels.channel("dotnative.nativedatepicker")
-    channel.handle("show") { [self] args, reply in show(args, reply) }
-    channel.handle("cancel") { [self] _, reply in
-      finish(nil)
-      reply.success(.null)
+  private var request: UUID?
+  private func reset() { finish(nil) }
+  static func register() {
+    let plugin = DotNativeNativeDatePickerPlugin()
+    DateDialogApiChannel.register(plugin)
+    NativeChannels.channel(DateDialogApiChannel.contract.name).onReset = { [weak plugin] in
+      plugin?.reset()
     }
-    channel.onReset = { [self] in finish(nil) }
   }
-  private func show(_ args: PluginValue, _ reply: PluginReply) {
-    guard pending == nil else {
-      reply.failure("picker_unavailable", "A date picker is already open")
-      return
+
+  func cancel() async throws { reset() }
+
+  func show(
+    minimumDate: String, maximumDate: String, initialDate: String, title: String,
+    confirmText: String, cancelText: String
+  ) async throws -> String? {
+    try Task.checkCancellation()
+
+    guard pending == nil, let parent = NativeChannels.window else {
+      throw ChannelFailure("picker_unavailable", "No active window or a picker is open")
     }
-    guard let parent = NativeChannels.window else {
-      reply.failure("picker_unavailable", "No active window")
-      return
-    }
-    let map = args.fields
     let formatter = DateFormatter()
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
     formatter.isLenient = false
-    guard let minText = map["minimumDate"]?.string, let maxText = map["maximumDate"]?.string,
-      let initialText = map["initialDate"]?.string, let minimum = formatter.date(from: minText),
-      let maximum = formatter.date(from: maxText), let initial = formatter.date(from: initialText),
-      minimum <= initial, initial <= maximum,
-      let title = map["title"]?.string, let confirm = map["confirmText"]?.string,
-      let cancel = map["cancelText"]?.string
-    else {
-      reply.failure("invalid_arguments", "Expected valid date picker options")
-      return
-    }
+    guard let minimum = formatter.date(from: minimumDate),
+      let maximum = formatter.date(from: maximumDate),
+      let initial = formatter.date(from: initialDate), minimum <= initial, initial <= maximum
+    else { throw ChannelFailure("invalid_arguments", "Expected valid date picker options") }
     picker.datePickerStyle = .clockAndCalendar
     picker.datePickerElements = [.yearMonthDay]
     picker.calendar = Calendar(identifier: .gregorian)
@@ -59,20 +52,27 @@ import AppKit
       x: (width - calendarSize.width) / 2, y: 64,
       width: calendarSize.width, height: calendarSize.height)
     sheet.contentView?.addSubview(picker)
-    let saveButton = NSButton(title: confirm, target: self, action: #selector(confirmDate))
+    let saveButton = NSButton(title: confirmText, target: self, action: #selector(confirmDate))
     saveButton.bezelStyle = .rounded
     saveButton.keyEquivalent = "\r"
     saveButton.frame = NSRect(x: width - 140, y: 20, width: 116, height: 32)
-    let cancelButton = NSButton(title: cancel, target: self, action: #selector(cancelDate))
+    let cancelButton = NSButton(title: cancelText, target: self, action: #selector(cancelDate))
     cancelButton.bezelStyle = .rounded
     cancelButton.keyEquivalent = "\u{1b}"
     cancelButton.frame = NSRect(x: width - 264, y: 20, width: 116, height: 32)
     sheet.contentView?.addSubview(saveButton)
     sheet.contentView?.addSubview(cancelButton)
     window = sheet
-    pending = reply
-    reply.onCancel = { [weak self] in self?.finish(nil) }
-    parent.beginSheet(sheet)
+    let id = UUID()
+    request = id
+    return await withTaskCancellationHandler {
+      await withCheckedContinuation { continuation in
+        pending = continuation
+        parent.beginSheet(sheet)
+      }
+    } onCancel: {
+      Task { @MainActor in if self.request == id { self.reset() } }
+    }
   }
   @objc private func confirmDate() {
     let formatter = DateFormatter()
@@ -90,6 +90,7 @@ import AppKit
       window.orderOut(nil)
     }
     window = nil
-    reply?.success(date.map { .string($0) } ?? .null)
+    request = nil
+    reply?.resume(returning: date)
   }
 }

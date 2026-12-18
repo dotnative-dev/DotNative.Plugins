@@ -6,15 +6,18 @@ import android.app.Dialog
 import java.util.Calendar
 import java.util.GregorianCalendar
 
-private var activeNativeDatePicker: Dialog? = null
+class DotNativeNativeDatePickerPlugin(private val activity: Activity) : DateDialogApi {
+    private var activeNativeDatePicker: Dialog? = null
 
-fun DotNativeNativeDatePickerPlugin(activity: Activity) {
-    val channel = NativeChannels.channel("dotnative.nativedatepicker")
-    channel.onReset = { activeNativeDatePicker?.dismiss() }
-    channel.handle("show") { args, reply ->
-        val map = args as? Map<*, *>
-        fun date(key: String): Calendar? {
-            val parts = (map?.get(key) as? String)?.split("-") ?: return null
+    init {
+        DateDialogApiChannel.register(this)
+        NativeChannels.channel(DateDialogApiChannel.contract.name).onReset = { activeNativeDatePicker?.dismiss() }
+    }
+
+    override fun show(minimumDate: String, maximumDate: String, initialDate: String,
+                      title: String, confirmText: String, cancelText: String, result: NativeResult<String?>) {
+        fun date(text: String): Calendar? {
+            val parts = text.split("-")
             if (parts.size != 3) return null
             return try {
                 GregorianCalendar().apply {
@@ -27,25 +30,14 @@ fun DotNativeNativeDatePickerPlugin(activity: Activity) {
                 null
             }
         }
-        val minimum = date("minimumDate")
-        val maximum = date("maximumDate")
-        val initial = date("initialDate")
-        val title = map?.get("title") as? String
-        val confirm = map?.get("confirmText") as? String
-        val cancel = map?.get("cancelText") as? String
-        if (
-            minimum == null ||
-                maximum == null ||
-                initial == null ||
-                title == null ||
-                confirm == null ||
-                cancel == null ||
-                initial.before(minimum) ||
-                initial.after(maximum)
-        ) {
-            reply.failure("invalid_arguments", "Expected valid date picker options")
+        val minimum = date(minimumDate)
+        val maximum = date(maximumDate)
+        val initial = date(initialDate)
+        if (minimum == null || maximum == null || initial == null ||
+            initial.before(minimum) || initial.after(maximum)) {
+            throw NativeChannelException("invalid_arguments", "Expected valid date picker options")
         } else if (activeNativeDatePicker != null || activity.isFinishing || activity.isDestroyed) {
-            reply.failure(
+            throw NativeChannelException(
                 "picker_unavailable",
                 "A picker is already open or the activity is unavailable",
             )
@@ -55,7 +47,7 @@ fun DotNativeNativeDatePickerPlugin(activity: Activity) {
                 if (!finished) {
                     finished = true
                     activeNativeDatePicker = null
-                    reply.success(value)
+                    result.success(value)
                 }
             }
             val dialog =
@@ -79,17 +71,24 @@ fun DotNativeNativeDatePickerPlugin(activity: Activity) {
             dialog.setTitle(title)
             dialog.datePicker.minDate = minimum.timeInMillis
             dialog.datePicker.maxDate = maximum.timeInMillis
-            dialog.setButton(Dialog.BUTTON_POSITIVE, confirm, dialog)
-            dialog.setButton(Dialog.BUTTON_NEGATIVE, cancel) { _, _ -> finish(null) }
+            dialog.setButton(Dialog.BUTTON_POSITIVE, confirmText, dialog)
+            dialog.setButton(Dialog.BUTTON_NEGATIVE, cancelText) { _, _ -> finish(null) }
             dialog.setOnCancelListener { finish(null) }
             dialog.setOnDismissListener { finish(null) }
-            reply.onCancel = { dialog.dismiss() }
             activeNativeDatePicker = dialog
-            dialog.show()
+            result.onCancel { dialog.dismiss(); finish(null) }
+            if (!finished) {
+                try { dialog.show() }
+                catch (error: Exception) {
+                    activeNativeDatePicker = null
+                    throw NativeChannelException("picker_unavailable", error.message ?: "Cannot present picker")
+                }
+            }
         }
     }
-    channel.handle("cancel") { _, reply ->
+
+    override fun cancel(result: NativeResult<Unit>) {
         activeNativeDatePicker?.dismiss()
-        reply.success(null)
+        result.success(Unit)
     }
 }

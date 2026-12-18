@@ -24,12 +24,9 @@ public sealed record DatePickerOptions
     public string CancelText { get; init; } = "Cancel";
 }
 
-internal sealed class ChannelNativeDatePicker(
-    IPlatformChannels channels,
-    DatePickerOptions defaults
-) : INativeDatePicker
+internal sealed class ChannelNativeDatePicker(IDateDialogApi api, DatePickerOptions defaults)
+    : INativeDatePicker
 {
-    private readonly MethodChannel channel = channels.Get("dotnative.nativedatepicker");
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public async Task<DateOnly?> ShowAsync(
@@ -56,33 +53,21 @@ internal sealed class ChannelNativeDatePicker(
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var result = await channel
-                .InvokeAsync(
-                    "show",
-                    new Dictionary<string, object?>
-                    {
-                        ["minimumDate"] = value.MinimumDate.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["maximumDate"] = value.MaximumDate.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["initialDate"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        ["title"] = value.Title,
-                        ["confirmText"] = value.ConfirmText,
-                        ["cancelText"] = value.CancelText,
-                    },
+            var result = await api.ShowAsync(
+                    value.MinimumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    value.MaximumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    value.Title,
+                    value.ConfirmText,
+                    value.CancelText,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
             if (result is null)
                 return null;
             if (
-                result is not string text
-                || !DateOnly.TryParseExact(
-                    text,
+                !DateOnly.TryParseExact(
+                    result,
                     "yyyy-MM-dd",
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -99,9 +84,7 @@ internal sealed class ChannelNativeDatePicker(
             try
             {
                 if (cancellationToken.IsCancellationRequested)
-                    await channel
-                        .InvokeAsync("cancel", cancellationToken: CancellationToken.None)
-                        .ConfigureAwait(false);
+                    await api.CancelAsync(CancellationToken.None).ConfigureAwait(false);
             }
             finally
             {
@@ -118,8 +101,9 @@ public static class NativeDatePickerServices
         DatePickerOptions? options = null
     )
     {
+        services.AddDateDialogApi();
         services.TryAddSingleton<INativeDatePicker>(p => new ChannelNativeDatePicker(
-            p.GetRequiredService<IPlatformChannels>(),
+            p.GetRequiredService<IDateDialogApi>(),
             options ?? new()
         ));
         return services;
@@ -133,4 +117,19 @@ public static class NativeDatePickerServiceProviderExtensions
         public INativeDatePicker NativeDatePicker =>
             services.GetRequiredService<INativeDatePicker>();
     }
+}
+
+[NativeChannel("dotnative.nativedatepicker", Version = 1)]
+internal interface IDateDialogApi
+{
+    Task<string?> ShowAsync(
+        string minimumDate,
+        string maximumDate,
+        string initialDate,
+        string title,
+        string confirmText,
+        string cancelText,
+        CancellationToken cancellationToken = default
+    );
+    Task CancelAsync(CancellationToken cancellationToken = default);
 }

@@ -28,6 +28,12 @@
     <None Remove="example/**/*" />
     <PackageReference Include="DotNative" Version="0.1.0-rc.5" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
   </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <Import Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+          Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')" />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
 </Project>
