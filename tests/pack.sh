@@ -14,6 +14,11 @@ with zipfile.ZipFile(package) as z:
         raise SystemExit(f"Unexpected library assets: {assemblies}")
     if 'dotnative/plugin.json' not in z.namelist():
         raise SystemExit("Missing DotNative plugin manifest")
+    from xml.etree import ElementTree
+    spec, = [f for f in z.namelist() if f.endswith(".nuspec")]
+    dependencies = {item.attrib["id"] for item in ElementTree.fromstring(z.read(spec)).iterfind(".//{*}dependency")}
+    if "DotNative" not in dependencies or "DotNative.Plugins.Core" in dependencies:
+        raise SystemExit(f"Expected framework dependencies, got {dependencies}")
     # Check the serialized AssemblyMetadata string pair in the packaged assembly.
     payload = z.read(assemblies[0])
     for key, value in [('DotNative.IosFramework', 'AVFoundation'), ('DotNative.IosFramework', 'UserNotifications'), ('DotNative.IosFramework', 'CoreLocation')]:
