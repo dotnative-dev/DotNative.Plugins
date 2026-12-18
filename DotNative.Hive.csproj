@@ -14,7 +14,7 @@
   <ItemGroup>
     <PackageReference
       Include="Microsoft.Extensions.DependencyInjection.Abstractions"
-      Version="9.0.0"
+      Version="10.0.0"
     />
     <None Remove="README.md;ORIGIN.md;LICENSE" />
     <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />

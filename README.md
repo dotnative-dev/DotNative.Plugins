@@ -1,5 +1,7 @@
 # DotNative.Hive
 
+Build with the .NET 10 SDK and DI abstractions 10. Run `dotnet run --project tests/DotNative.Hive.Tests -c Release` to verify the store.
+
 Named local boxes for the same job as Flutter Hive: a string key, a value, and
 an optional 32-byte AES key kept in secure storage.
 
