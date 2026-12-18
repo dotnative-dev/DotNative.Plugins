@@ -15,106 +15,71 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.net.URI
 
-class InAppWebViewPlugin(private val activity: Activity) {
-
+class InAppWebViewPlugin(private val activity: Activity) : InAppWebViewApi {
     private var dialog: Dialog? = null
     private var webView: WebView? = null
     private var title: TextView? = null
 
+
     init {
+        InAppWebViewApiChannel.register(this)
+        val channel = NativeChannels.channel(InAppWebViewApiChannel.contract.name)
+        channel.onReset = { close() }
+        channel.onDetach = { close() }
+    }
 
-        val channel = NativeChannels.channel("dotnative.inapp-webview")
-        channel.onDetach = {
-            close()
-        }
-        channel.onReset = {
-            close()
-        }
-        channel.handle("open") { args, reply ->
-            open(args, reply)
-        }
-        channel.handle("goBack") { _, reply ->
-            reply.success(
-                webView?.let {
-                    if (it.canGoBack()) {
+    override fun goBack(result: NativeResult<Boolean>) {
+        val view = webView
+        val can = view?.canGoBack() == true
+        if (can) view?.goBack()
+        result.success(can)
+    }
 
-                        it.goBack()
-                        true
-                    } else false
-                } ?: false,
-            )
-        }
-        channel.handle("goForward") { _, reply ->
-            reply.success(
-                webView?.let {
-                    if (it.canGoForward()) {
+    override fun goForward(result: NativeResult<Boolean>) {
+        val view = webView
+        val can = view?.canGoForward() == true
+        if (can) view?.goForward()
+        result.success(can)
+    }
 
-                        it.goForward()
-                        true
-                    } else false
-                } ?: false,
-            )
-        }
-        channel.handle("reload") { _, reply ->
-            webView?.reload()
-            reply.success()
-        }
-        channel.handle("stop") { _, reply ->
-            webView?.stopLoading()
-            reply.success()
-        }
-        channel.handle("getCurrentUrl") { _, reply ->
-            reply.success(webView?.url)
-        }
-        channel.handle("evaluateJavaScript") { args, reply ->
-            evaluate(args, reply)
-        }
-        channel.handle("loadHtml") { args, reply ->
-            loadHtml(args, reply)
-        }
-        channel.handle("setCookie") { args, reply ->
-            setCookie(args, reply)
-        }
-        channel.handle("getCookies") { args, reply ->
-            getCookies(args, reply)
-        }
-        channel.handle("clearCookies") { _, reply ->
-            CookieManager.getInstance().removeAllCookies {
-                CookieManager.getInstance().flush()
-                reply.success()
-            }
-        }
-        channel.handle("close") { _, reply ->
-            close()
-            reply.success()
-        }
+    override fun close(result: NativeResult<Unit>) {
+        close()
+        result.success(Unit)
+    }
+
+    override fun reload(result: NativeResult<Unit>) {
+        webView?.reload()
+        result.success(Unit)
+    }
+
+    override fun stop(result: NativeResult<Unit>) {
+        webView?.stopLoading()
+        result.success(Unit)
+    }
+
+    override fun getCurrentUrl(result: NativeResult<String?>) = result.success(webView?.url)
+
+    override fun evaluateJavaScript(script: String, result: NativeResult<String?>) {
+        val view = webView ?: throw NativeChannelException("unavailable", "Open a WebView first")
+        view.evaluateJavascript(script) { result.success(it) }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun open(args: Any?, reply: PluginReply) {
-
-        val fields = args as? Map<*, *>
-        val url = fields?.get("url") as? String
-        if (url == null || !validUrl(url)) {
-
-            reply.failure("invalid_url", "An absolute HTTP or HTTPS URL is required")
-            return
-        }
-        if (activity.isFinishing || activity.isDestroyed) {
-
-            reply.failure("unavailable", "Activity is not available")
-            return
-        }
+    override fun open(url: String, javaScriptEnabled: Boolean, userAgent: String?,
+                      headers: Map<String, String>?, result: NativeResult<Unit>) {
+        if (!validUrl(url)) throw NativeChannelException("invalid_url", "HTTP or HTTPS URL required")
+        if ((headers?.size ?: 0) > 64) throw NativeChannelException("invalid_headers", "Too many headers")
+        if (activity.isFinishing || activity.isDestroyed)
+            throw NativeChannelException("unavailable", "Activity is not available")
         close()
         try {
-
             val browser = WebView(activity)
-            browser.settings.javaScriptEnabled = fields["javaScriptEnabled"] as? Boolean ?: false
+            browser.settings.javaScriptEnabled = javaScriptEnabled
             browser.settings.domStorageEnabled = true
             browser.settings.allowFileAccess = false
             browser.settings.allowContentAccess = false
             browser.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            (fields["userAgent"] as? String)
+            userAgent
                 ?.takeIf {
                     it.isNotBlank()
                 }
@@ -123,13 +88,11 @@ class InAppWebViewPlugin(private val activity: Activity) {
                 }
             browser.webViewClient =
                 object : WebViewClient() {
-
                     override fun onPageStarted(
                         view: WebView,
                         url: String,
                         favicon: android.graphics.Bitmap?,
                     ) {
-
                         title?.text =
                             view.title?.takeIf {
                                 it.isNotBlank()
@@ -137,7 +100,6 @@ class InAppWebViewPlugin(private val activity: Activity) {
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
-
                         title?.text =
                             view.title?.takeIf {
                                 it.isNotBlank()
@@ -210,7 +172,6 @@ class InAppWebViewPlugin(private val activity: Activity) {
             window.setContentView(layout)
             window.setOnDismissListener {
                 if (dialog === window) {
-
                     dialog = null
                     webView = null
                     title = null
@@ -225,90 +186,49 @@ class InAppWebViewPlugin(private val activity: Activity) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            browser.loadUrl(url, headers(fields["headers"]))
-            reply.success()
+            browser.loadUrl(url, headers.orEmpty())
+            result.success(Unit)
         } catch (error: Exception) {
-
             close()
-            reply.failure("webview_unavailable", error.message ?: "Could not open the WebView")
+            throw NativeChannelException("webview_unavailable", error.message ?: "Could not open the WebView")
         }
     }
 
-    private fun evaluate(args: Any?, reply: PluginReply) {
 
-        val script = (args as? Map<*, *>)?.get("script") as? String
-        val browser = webView
-        if (script == null || browser == null) {
-
-            reply.failure("unavailable", "Open a WebView before evaluating JavaScript")
-            return
-        }
-        browser.evaluateJavascript(script) { result ->
-            reply.success(result)
-        }
-    }
-
-    private fun loadHtml(args: Any?, reply: PluginReply) {
-
-        val fields = args as? Map<*, *>
-        val html = fields?.get("html") as? String
-        val baseUrl = fields?.get("baseUrl") as? String
-        if (html == null || baseUrl == null || !validUrl(baseUrl) || webView == null) {
-
-            reply.failure(
-                "unavailable",
-                "Open a WebView and provide HTML with an HTTP or HTTPS base URL",
-            )
-            return
-        }
+    override fun loadHtml(html: String, baseUrl: String, result: NativeResult<Unit>) {
+        if (!validUrl(baseUrl) || webView == null)
+            throw NativeChannelException("unavailable", "Open a WebView with a valid HTTP or HTTPS base URL")
         webView?.loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
-        reply.success()
+        result.success(Unit)
     }
 
-    private fun setCookie(args: Any?, reply: PluginReply) {
-
-        val fields = args as? Map<*, *>
-        val url = fields?.get("url") as? String
-        val name = fields?.get("name") as? String
-        val value = fields?.get("value") as? String
-        if (
-            url == null ||
-                name == null ||
-                value == null ||
-                !validUrl(url) ||
-                !name.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
-                value.contains('\r') ||
-                value.contains('\n')
-        ) {
-
-            reply.failure("invalid_cookie", "Invalid cookie fields")
-            return
-        }
+    override fun setCookie(url: String, name: String, value: String, result: NativeResult<Unit>) {
+        if (!validUrl(url) || !name.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
+            value.contains('\r') || value.contains('\n'))
+            throw NativeChannelException("invalid_cookie", "Invalid cookie fields")
         val encoded = android.net.Uri.encode(value)
         val secure = if (url.startsWith("https://", ignoreCase = true)) "; Secure" else ""
-        CookieManager.getInstance().setCookie(url, "$name=$encoded; Path=/; SameSite=Lax$secure") {
-            accepted ->
+        CookieManager.getInstance().setCookie(url, "$name=$encoded; Path=/; SameSite=Lax$secure") { accepted ->
             if (accepted) {
-
                 CookieManager.getInstance().flush()
-                reply.success()
-            } else reply.failure("cookie_rejected", "The system WebView rejected the cookie")
+                result.success(Unit)
+            } else result.failure(NativeChannelException("cookie_rejected", "The system WebView rejected the cookie"))
         }
     }
 
-    private fun getCookies(args: Any?, reply: PluginReply) {
+    override fun getCookies(url: String, result: NativeResult<String?>) {
+        if (!validUrl(url)) throw NativeChannelException("invalid_url", "HTTP or HTTPS URL required")
+        result.success(CookieManager.getInstance().getCookie(url))
+    }
 
-        val url = (args as? Map<*, *>)?.get("url") as? String
-        if (url == null || !validUrl(url)) {
-
-            reply.failure("invalid_url", "An absolute HTTP or HTTPS URL is required")
-            return
+    override fun clearCookies(result: NativeResult<Unit>) {
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            result.success(Unit)
         }
-        reply.success(CookieManager.getInstance().getCookie(url))
     }
 
     private fun close() {
-
         val current = dialog ?: return
         dialog = null
         val browser = webView
@@ -321,25 +241,9 @@ class InAppWebViewPlugin(private val activity: Activity) {
 
     private fun validUrl(value: String): Boolean =
         try {
-
             val uri = URI(value)
             (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
         } catch (_: Exception) {
-
             false
         }
-
-    private fun headers(value: Any?): Map<String, String> {
-
-        val fields = value as? Map<*, *> ?: return emptyMap()
-        require(
-            fields.size <= 64 &&
-                fields.all {
-                    it.key is String && it.value is String
-                },
-        )
-        return fields.entries.associate {
-            it.key as String to it.value as String
-        }
-    }
 }

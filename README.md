@@ -5,6 +5,8 @@ provides the same top-level browser controls as DotNative.WebView, plus loading
 HTML with an HTTP(S) base URL and a cookie store API.
 
 ```csharp
+using DotNative.InAppWebView;
+
 builder.Services.AddInAppWebView();
 var browser = services.InAppWebView;
 await browser.OpenAsync(new Uri("https://example.com"), new InAppWebViewOptions
@@ -58,3 +60,21 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
+
+Pass up to 64 request headers through `Headers`. The platform applies
+them to the initial request. The result of JavaScript evaluation can be
+null. Android returns JSON text, while Apple returns a string representation.
+
+For trusted HTML, open a browser with JavaScript enabled and then call
+`await browser.LoadHtmlAsync(html, baseUri, cancellationToken)`. The base URI
+must use HTTP or HTTPS. Wait for the page to load before evaluating script.
+`ClearCookiesAsync` affects the shared WebView cookie store.
+
+## Generated native bindings
+
+The C# channel interface defines the wire format. After changing it, run
+`dotnative plugin generate --project .` and commit the generated sources
+with `dotnative/contracts.lock`. Check freshness with
+`dotnative plugin generate --project . --check` and verify the packaged
+files with `bash tests/pack.sh`. Run `dotnet restore` in the consuming app
+after changing the package reference, then rebuild the native host.

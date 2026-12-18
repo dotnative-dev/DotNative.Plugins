@@ -45,15 +45,14 @@ public static class InAppWebViewServices
 {
     public static IServiceCollection AddInAppWebView(this IServiceCollection services)
     {
+        services.AddInAppWebViewApi();
         services.TryAddSingleton<IInAppWebView, ChannelInAppWebView>();
         return services;
     }
 }
 
-internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWebView
+internal sealed class ChannelInAppWebView(IInAppWebViewApi api) : IInAppWebView
 {
-    private MethodChannel Channel => channels.Get("dotnative.inapp-webview");
-
     public Task OpenAsync(
         Uri uri,
         InAppWebViewOptions? options = null,
@@ -62,35 +61,32 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
     {
         ValidateUri(uri);
         options ??= new();
-        var args = new Dictionary<string, object?>
-        {
-            ["url"] = uri.AbsoluteUri,
-            ["javaScriptEnabled"] = options.JavaScriptEnabled,
-            ["userAgent"] = options.UserAgent,
-            ["headers"] = options.Headers is null
-                ? null
-                : options.Headers.ToDictionary(p => p.Key, p => (object?)p.Value),
-        };
-        return Channel.InvokeAsync("open", args, cancellationToken);
+        return api.OpenAsync(
+            uri.AbsoluteUri,
+            options.JavaScriptEnabled,
+            options.UserAgent,
+            options.Headers,
+            cancellationToken
+        );
     }
 
     public Task<bool> GoBackAsync(CancellationToken cancellationToken = default) =>
-        Bool("goBack", cancellationToken);
+        api.GoBackAsync(cancellationToken);
 
     public Task<bool> GoForwardAsync(CancellationToken cancellationToken = default) =>
-        Bool("goForward", cancellationToken);
+        api.GoForwardAsync(cancellationToken);
 
     public Task ReloadAsync(CancellationToken cancellationToken = default) =>
-        Call("reload", cancellationToken);
+        api.ReloadAsync(cancellationToken);
 
     public Task StopLoadingAsync(CancellationToken cancellationToken = default) =>
-        Call("stop", cancellationToken);
+        api.StopAsync(cancellationToken);
 
     public Task CloseAsync(CancellationToken cancellationToken = default) =>
-        Call("close", cancellationToken);
+        api.CloseAsync(cancellationToken);
 
     public Task<string?> GetCurrentUrlAsync(CancellationToken cancellationToken = default) =>
-        String("getCurrentUrl", null, cancellationToken);
+        api.GetCurrentUrlAsync(cancellationToken);
 
     public Task<string?> EvaluateJavaScriptAsync(
         string script,
@@ -98,11 +94,7 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
     )
     {
         ArgumentNullException.ThrowIfNull(script);
-        return String(
-            "evaluateJavaScript",
-            new Dictionary<string, object?> { ["script"] = script },
-            cancellationToken
-        );
+        return api.EvaluateJavaScriptAsync(script, cancellationToken);
     }
 
     public Task LoadHtmlAsync(
@@ -113,11 +105,7 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
     {
         ArgumentNullException.ThrowIfNull(html);
         ValidateUri(baseUri);
-        return Call(
-            "loadHtml",
-            new Dictionary<string, object?> { ["html"] = html, ["baseUrl"] = baseUri.AbsoluteUri },
-            cancellationToken
-        );
+        return api.LoadHtmlAsync(html, baseUri.AbsoluteUri, cancellationToken);
     }
 
     public Task SetCookieAsync(
@@ -136,16 +124,7 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
             || value.Contains('\n')
         )
             throw new ArgumentException("Cookie name or value contains an invalid character.");
-        return Call(
-            "setCookie",
-            new Dictionary<string, object?>
-            {
-                ["url"] = uri.AbsoluteUri,
-                ["name"] = name,
-                ["value"] = value,
-            },
-            cancellationToken
-        );
+        return api.SetCookieAsync(uri.AbsoluteUri, name, value, cancellationToken);
     }
 
     public async Task<string> GetCookiesAsync(
@@ -154,41 +133,12 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
     )
     {
         ValidateUri(uri);
-        return await String(
-                    "getCookies",
-                    new Dictionary<string, object?> { ["url"] = uri.AbsoluteUri },
-                    cancellationToken
-                )
-                .ConfigureAwait(false)
+        return await api.GetCookiesAsync(uri.AbsoluteUri, cancellationToken).ConfigureAwait(false)
             ?? "";
     }
 
     public Task ClearCookiesAsync(CancellationToken cancellationToken = default) =>
-        Call("clearCookies", cancellationToken);
-
-    private Task Call(string method, CancellationToken token) =>
-        Channel.InvokeAsync(method, cancellationToken: token);
-
-    private Task Call(string method, object args, CancellationToken token) =>
-        Channel.InvokeAsync(method, args, token);
-
-    private async Task<bool> Bool(string method, CancellationToken token)
-    {
-        var result = await Channel
-            .InvokeAsync(method, cancellationToken: token)
-            .ConfigureAwait(false);
-        return result is bool value
-            ? value
-            : throw new InvalidDataException($"Invalid {method} response.");
-    }
-
-    private async Task<string?> String(string method, object? args, CancellationToken token)
-    {
-        var result = await Channel.InvokeAsync(method, args, token).ConfigureAwait(false);
-        return result is null or string
-            ? (string?)result
-            : throw new InvalidDataException($"Invalid {method} response.");
-    }
+        api.ClearCookiesAsync(cancellationToken);
 
     private static void ValidateUri(Uri uri)
     {
@@ -200,4 +150,35 @@ internal sealed class ChannelInAppWebView(IPlatformChannels channels) : IInAppWe
         )
             throw new ArgumentException("An absolute HTTP or HTTPS URL is required.", nameof(uri));
     }
+}
+
+[NativeChannel("dotnative.inapp-webview", Version = 1)]
+internal interface IInAppWebViewApi
+{
+    Task OpenAsync(
+        string url,
+        bool javaScriptEnabled,
+        string? userAgent,
+        IReadOnlyDictionary<string, string>? headers,
+        CancellationToken cancellationToken = default
+    );
+    Task<bool> GoBackAsync(CancellationToken cancellationToken = default);
+    Task<bool> GoForwardAsync(CancellationToken cancellationToken = default);
+    Task ReloadAsync(CancellationToken cancellationToken = default);
+    Task StopAsync(CancellationToken cancellationToken = default);
+    Task CloseAsync(CancellationToken cancellationToken = default);
+    Task<string?> GetCurrentUrlAsync(CancellationToken cancellationToken = default);
+    Task<string?> EvaluateJavaScriptAsync(
+        string script,
+        CancellationToken cancellationToken = default
+    );
+    Task LoadHtmlAsync(string html, string baseUrl, CancellationToken cancellationToken = default);
+    Task SetCookieAsync(
+        string url,
+        string name,
+        string value,
+        CancellationToken cancellationToken = default
+    );
+    Task<string?> GetCookiesAsync(string url, CancellationToken cancellationToken = default);
+    Task ClearCookiesAsync(CancellationToken cancellationToken = default);
 }
