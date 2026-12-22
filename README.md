@@ -161,8 +161,7 @@ last-created application is used. Independent threads should receive an explicit
 Do not retain it beyond its application session. Static calls use the default namespace
 and do not resolve custom DI registrations. Constructor injection remains available.
 
-This API requires the matching framework source containing `PluginRuntime`; older
-published framework packages do not provide it yet.
+This API requires DotNative 0.1.0-rc.6 or later.
 
 ## .NET 10 host selection
 
@@ -176,10 +175,14 @@ For a standalone build, download the matching [SDK packages](https://github.com/
 
 ## Framework package
 
-Build the framework candidate with `dotnet pack DotNative.SecureStorage.csproj -c Release -o ../feed`.
-With that folder registered as a NuGet source, run
-`dotnative plugin add DotNative.SecureStorage@0.1.0-preview.19` in a DotNative app using the development CLI.
-For the rc.5 CLI, append `--registration DotNative.SecureStorage.AddSecureStorage`.
+This version requires DotNative 0.1.0-rc.6 or later. Add it in the app directory:
+
+```sh
+dotnative plugin add DotNative.SecureStorage@0.1.0-preview.19
+```
+
+To build the package from source, run `dotnet pack DotNative.SecureStorage.csproj -c Release -o ../feed`
+and register that folder as a NuGet source.
 This package uses the DotNative framework's service types. Do not add
 `DotNative.Plugins.Core` from the standalone SDK to the same app.
 
