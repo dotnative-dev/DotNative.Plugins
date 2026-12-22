@@ -31,7 +31,7 @@ Declare only the Android permissions the app uses in its manifest. Camera,
 record audio, foreground location, and Android 13+ notifications require the matching
 `uses-permission` entries. On iOS, provide `NSCameraUsageDescription`,
 `NSMicrophoneUsageDescription`, and `NSLocationWhenInUseUsageDescription` when
-requesting those capabilities. The rc.5 CLI requires manual declarations. This port does not request background location, Bluetooth,
+requesting those capabilities. CLI versions before 0.1.0-rc.6 require manual declarations. This port does not request background location, Bluetooth,
 contacts, photos, or calendar access.
 
 ## Service access
@@ -88,13 +88,17 @@ using DotNative.Plugins;
 [assembly: CameraUsage("Scan a ticket at check-in.")]
 ```
 
-Automatic integration requires a development CLI and SDK supporting `dotnative plugin plan`. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory. The public rc.5 CLI requires manual platform setup. Build declarations do not request runtime consent.
+Automatic integration requires DotNative and its CLI 0.1.0-rc.6 or later. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory to see the planned changes. Older CLI versions require manual platform setup. Build declarations do not request runtime consent.
 
 ## Framework package
 
-Build the framework candidate with `dotnet pack DotNative.Permissions.csproj -c Release -o ../feed`.
-With that folder registered as a NuGet source, run
-`dotnative plugin add DotNative.Permissions@0.1.0-preview.19` in a DotNative app using the development CLI.
-For the rc.5 CLI, append `--registration DotNative.Permissions.AddPermissions`.
+This version requires DotNative 0.1.0-rc.6 or later. Add it in the app directory:
+
+```sh
+dotnative plugin add DotNative.Permissions@0.1.0-preview.19
+```
+
+To build the package from source, run `dotnet pack DotNative.Permissions.csproj -c Release -o ../feed`
+and register that folder as a NuGet source.
 This package uses the DotNative framework's service types. Do not add
 `DotNative.Plugins.Core` from the standalone SDK to the same app.
