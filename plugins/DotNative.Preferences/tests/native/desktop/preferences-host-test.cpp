@@ -20,7 +20,7 @@ extern "C" int32_t dotnative_host_post(const uint8_t *, size_t) { return 0; }
 extern "C" int32_t dotnative_host_invoke(const uint8_t *, size_t, dotnative_host_reply_fn, void *) { return 1; }
 static int checks = 0, failures = 0;
 #define CHECK(c, n) do { ++checks; if (!(c)) { ++failures; std::cout << "FAIL " << n << " line " << __LINE__ << "\n"; } } while (0)
-struct Got { uint64_t id=0; uint32_t status=99; Value value; 
+struct Got { uint64_t id=0; uint32_t status=99; Value value;
   std::string Code() const { if (auto *m = std::get_if<Value::Map>(&value.data)) { auto it=m->find("code"); if (it!=m->end()) return it->second.As<std::string>(); } return ""; } };
 static std::deque<Got> inbox;
 static void Drain() { std::lock_guard<std::mutex> l(stub_mutex); while (!replies.empty()) { auto b = replies.front(); replies.pop_front(); Codec::Reader r{b.data(), b.size()}; Got g; g.id = r.Number(8); g.status = uint32_t(r.Number(4)); g.value = r.Read(); inbox.push_back(std::move(g)); } }

@@ -5,11 +5,10 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <Version>0.1.0-preview.3</Version>
+    <Description>Pdf View services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DotNativePluginEntry>PdfViewPlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference
@@ -18,7 +17,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-beta.6"
+      Version="0.1.0-rc.7"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <Compile Remove="tests/**/*.cs" />
@@ -33,12 +32,7 @@
   <ItemGroup>
     <None Include="dotnative/contracts.lock" Pack="true" PackagePath="%(Identity)" />
   </ItemGroup>
-  <!--
-    Typed contract (PdfViewContract.cs): the generator emits the managed client; the native
-    sources Platform/*/DotNative.PdfView.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
-    generate'. The generator ships with DotNative after 0.1.0-preview.10, so the build wires it
-    from a local DotNative checkout (DotNativeSourceRoot) only.
-  -->
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"

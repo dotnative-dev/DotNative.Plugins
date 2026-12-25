@@ -5,11 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../../../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../DotNative.SecureStorage.csproj" />
-    <ProjectReference Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj" />
   </ItemGroup>
 </Project>

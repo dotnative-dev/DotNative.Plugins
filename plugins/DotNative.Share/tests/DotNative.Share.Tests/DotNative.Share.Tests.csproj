@@ -5,7 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">../../../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../DotNative.Share.csproj" />

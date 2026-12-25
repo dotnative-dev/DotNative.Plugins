@@ -6,11 +6,10 @@
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Version>0.1.0-preview.4</Version>
+    <Description>Preferences services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginKind>Native</DotNativePluginKind>
     <DotNativePluginEntry>PreferencesPlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../dotNative</DotNativeSourceRoot>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
@@ -24,7 +23,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-beta.6"
+      Version="0.1.0-rc.7"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <None Remove="README.md" />
@@ -44,10 +43,7 @@
     <None Remove="dotnative/**/*" />
     <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
   </ItemGroup>
-  <!-- Typed contract (PreferencesContract.cs): the generator emits the managed client; native
-    sources Platform/*/DotNative.Preferences.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'.
-    In-repo builds get the generator through DotNativeSourceRoot; the NuGet DotNative package
-    gains it with the next DotNative release. -->
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"

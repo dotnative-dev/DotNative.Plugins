@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <PackageId>DotNative.FilePicker.Standalone</PackageId>
     <DotNativePluginEntry>FilePickerPlugin</DotNativePluginEntry>
-    <RepositoryUrl>https://github.com/kantagara/DotNative.FilePicker</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Version>0.1.0-preview.18</Version>
+    <Version>0.1.0-preview.19</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>System file picker and bounded read-only streams for DotNative on five platforms.</Description>
   </PropertyGroup>
@@ -30,7 +30,7 @@
   </ItemGroup>
   <Import Project="../build/PluginAuthoring.props" />
   <Import Project="../build/PluginAuthoring.targets" />
-  <Import Project="buildTransitive/DotNative.FilePicker.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
+  <Import Project="buildTransitive/DotNative.FilePicker.Standalone.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
   <ItemGroup>
     <Compile Include="../ServiceProviderExtensions.cs" Link="ServiceProviderExtensions.cs" />
   </ItemGroup>

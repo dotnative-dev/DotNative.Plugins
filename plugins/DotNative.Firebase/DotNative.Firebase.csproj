@@ -5,11 +5,10 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <Version>0.1.0-preview.3</Version>
+    <Description>Firebase services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DotNativePluginEntry>FirebasePlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**" />
@@ -23,7 +22,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-beta.6"
+      Version="0.1.0-rc.7"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <None Remove="Platform/**/*;buildTransitive/**/*" />
@@ -32,13 +31,7 @@
     <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
     <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
   </ItemGroup>
-  <!--
-    Typed contract (FirebaseContract.cs): the generator emits the managed client; the native
-    sources Platform/*/DotNative.Firebase.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
-    generate' and are checked at build time (DNCH100). Until the next DotNative release ships the
-    generator in the NuGet package, building against the PackageReference needs the local
-    DotNativeSourceRoot checkout (the import below is conditional on it).
-  -->
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"

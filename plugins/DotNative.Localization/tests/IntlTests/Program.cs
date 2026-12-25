@@ -31,6 +31,7 @@ foreach (var row in data.RootElement.EnumerateArray())
         failed++; failures.Add(new { input = row.Clone(), actual, error });
     }
 }
+Directory.CreateDirectory(Path.Combine(root, "artifacts"));
 File.WriteAllText(Path.Combine(root, "artifacts/intl-failures.json"), JsonSerializer.Serialize(failures, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"Intl differential: {total - failed}/{total} pass; {failed} differences.");
 return failed == 0 ? 0 : 1;

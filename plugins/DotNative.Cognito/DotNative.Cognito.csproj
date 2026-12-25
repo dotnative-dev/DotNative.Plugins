@@ -9,10 +9,8 @@
     <Description>Cognito hosted UI sign-in for DotNative. The package owns PKCE and the token exchange; native code opens the browser session.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/kantagara/DotNative.Cognito</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <DotNativePluginEntry>CognitoPlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.CognitoIdentity" Version="4.0.2.18" />
@@ -22,7 +20,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-beta.6"
+      Version="0.1.0-rc.7"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <None Include="README.md" Pack="true" PackagePath="/" />
@@ -37,10 +35,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DotNative.Cognito.Tests" />
   </ItemGroup>
-  <!-- Typed contract (CognitoHostedUiContract.cs): the generator emits the managed client. Native sources
-       Platform/*/DotNative.Cognito.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'. The
-       DotNative package gains the generator with the next DotNative release (the PackageReference above
-       stays on preview.10 until then); a local DotNativeSourceRoot already has it. -->
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"

@@ -5,9 +5,9 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>Secure storage for standalone plugin SDK hosts.</Description>
     <PackageId>DotNative.SecureStorage.Standalone</PackageId>
     <Version>0.1.0-preview.19</Version>
-    <RepositoryUrl>https://github.com/kantagara/DotNative.SecureStorage</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginEntry>SecureStoragePlugin</DotNativePluginEntry>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

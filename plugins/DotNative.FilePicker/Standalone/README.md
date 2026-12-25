@@ -1,8 +1,10 @@
-# DotNative.FilePicker
+# DotNative.FilePicker.Standalone
+
+Use the new package ID `DotNative.FilePicker.Standalone` for the shared SDK. The assembly and C# namespace remain `DotNative.FilePicker`. DotNative framework applications should reference `DotNative.FilePicker` instead.
 
 ## Standalone SDK API (preview.18)
 
-Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
+Reference this package and the MAUI, Avalonia or Uno adapter, or use a compatible standalone
 host. Register once on the UI thread after the owning window/root is ready:
 
 ```csharp

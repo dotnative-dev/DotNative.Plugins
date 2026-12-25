@@ -5,11 +5,10 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <Version>0.1.0-preview.2</Version>
+    <Description>Toast services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DotNativePluginEntry>ToastPlugin</DotNativePluginEntry>
-    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
-      >../dotNative</DotNativeSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference
@@ -18,7 +17,7 @@
     />
     <PackageReference
       Include="DotNative"
-      Version="0.1.0-beta.6"
+      Version="0.1.0-rc.7"
       Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
     />
     <Compile Remove="tests/**" />
@@ -38,12 +37,7 @@
     <None Remove="dotnative/contracts.lock" />
     <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
   </ItemGroup>
-  <!--
-    Typed contract (ToastContract.cs): the generator emits the managed client; the native sources
-    Platform/*/DotNative.Toast.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'
-    and are checked at build time (DNCH100). Local builds use the DotNative checkout in
-    DotNativeSourceRoot; the DotNative NuGet package gains the generator with its next release.
-  -->
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
