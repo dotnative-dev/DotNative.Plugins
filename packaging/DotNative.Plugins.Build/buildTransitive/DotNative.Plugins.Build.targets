@@ -73,7 +73,7 @@
   </Target>
   <Target
     Name="BuildStandaloneNativePlugins"
-    Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(DotNativePluginBuilder)' == '' and '$(DotNativePluginKind)' != 'Native' and '@(DotNativePluginEntry)' != ''"
+    Condition="'$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(DotNativePluginBuilder)' == '' and '$(DotNativePluginKind)' != 'Native' and ('@(DotNativePluginEntry)' != '' or '@(DotNativeNativeSource)' != '')"
   >
     <Error
       Condition="'$(TargetPlatformIdentifier)' != 'android' and '$(RuntimeIdentifier)' != 'maccatalyst-arm64' and '$(RuntimeIdentifier)' != 'maccatalyst-x64' and '$(RuntimeIdentifier)' != 'iossimulator-x64' and '$(RuntimeIdentifier)' != 'osx-arm64' and '$(RuntimeIdentifier)' != 'ios-arm64' and '$(RuntimeIdentifier)' != 'iossimulator-arm64' and '$(RuntimeIdentifier)' != 'android-arm64' and '$(RuntimeIdentifier)' != 'win-arm64' and '$(RuntimeIdentifier)' != 'linux-arm64' and '$(RuntimeIdentifier)' != 'linux-x64' and '$(RuntimeIdentifier)' != 'win-x64'"

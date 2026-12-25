@@ -12,7 +12,7 @@ A native service plugin with a static C# API. No Rust and no UI framework depend
 Use the .NET 10 SDK. The plugin targets `net10.0` and the MAUI example needs the corresponding Android or iOS workload.
 
 Configure a NuGet source containing the SDK preview packages before building.
-Download preview packages from https://github.com/kantagara/DotNative.Plugins/releases and add that folder as a NuGet source alongside nuget.org. They are not published to nuget.org.
+Download preview packages from https://github.com/dotnative-dev/DotNative.Plugins/releases and add that folder as a NuGet source alongside nuget.org. They are not published to nuget.org.
 
 ```sh
 dotnet run --project example-standalone
@@ -24,7 +24,9 @@ dotnet pack -c Release
 Host apps reference this project directly, or install its packed NuGet. Create a
 host once by calling PluginHost.Register() on the UI thread after the first window
 is ready (for example, MAUI page.Loaded). The installed framework adapter selects
-the native connection and owns shutdown. DotNative calls the same API after Build().
+the native connection and owns shutdown. DotNative rc.7 provides its own channels. Use a project reference and build the app with
+`-p:UseFrameworkChannels=true`. Call from a live DotNative application context.
+Pack the default SDK build for MAUI, Avalonia and Uno.
 No individual plugin registration and no DI are required. Pure managed/HTTP APIs
 can run without a native host; native calls require the platform connection.
 

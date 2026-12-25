@@ -147,6 +147,7 @@ try
         var swiftArgs = new List<string>
         {
             "swiftc",
+            "-D", "DOTNATIVE_SHARED_SDK",
             "-swift-version",
             "5",
             "-parse-as-library",

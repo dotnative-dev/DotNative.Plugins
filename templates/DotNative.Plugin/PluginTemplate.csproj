@@ -21,12 +21,20 @@
   <ItemGroup>
     <Compile Remove="example*/**/*.cs" />
     <None Remove="example*/**/*" />
-    <PackageReference Include="DotNative.Plugins.Core" Version="0.1.0-preview.18" />
   </ItemGroup>
-  <ItemGroup>
+  <PropertyGroup Condition="'$(UseFrameworkChannels)' == 'true'">
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseFrameworkChannels)' == 'true'">
+    <Compile Remove="SharedApi.cs" />
+    <PackageReference Include="DotNative" Version="0.1.0-rc.7" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseFrameworkChannels)' != 'true'">
+    <Compile Remove="FrameworkApi.cs" />
+    <PackageReference Include="DotNative.Plugins.Core" Version="0.1.0-preview.19" />
     <PackageReference
       Include="DotNative.Plugins.Build"
-      Version="0.1.0-preview.18"
+      Version="0.1.0-preview.19"
       PrivateAssets="none"
     />
     <PackageReference

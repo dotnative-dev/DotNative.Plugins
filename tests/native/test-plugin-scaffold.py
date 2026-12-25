@@ -44,13 +44,21 @@ with tempfile.TemporaryDirectory(prefix="dotnative-scaffold-") as directory:
     plugin = work / "Acme.Sample"
     if args.template:
         hive = work / "template-hive"
-        run("dotnet", "new", "install", feed / "DotNative.Plugins.Templates.0.1.0-preview.18.nupkg",
+        run("dotnet", "new", "install", feed / "DotNative.Plugins.Templates.0.1.0-preview.19.nupkg",
             "--debug:custom-hive", hive)
         run("dotnet", "new", "dotnative-plugin", "-n", "Acme.Sample", "-o", plugin,
             "--debug:custom-hive", hive)
         assert not (plugin / "dotnative.local.props").exists()
     project = plugin / "Acme.Sample.csproj"
-    assert not any(p.get("Include") == "DotNative" for p in ET.parse(project).iter("PackageReference"))
+    def runtime_dependencies(framework):
+        result = run("dotnet", "msbuild", project, "-getItem:PackageReference",
+                     f"-p:UseFrameworkChannels={framework}")
+        return {item["Identity"] for item in json.loads(result)["Items"]["PackageReference"]}
+    shared = runtime_dependencies("false")
+    assert "DotNative" not in shared
+    assert {"DotNative.Plugins.Core", "DotNative.Plugins.Build"} <= shared
+    assert runtime_dependencies("true") == {"DotNative"}
+    run("dotnet", "build", project, "-p:UseFrameworkChannels=true")
     app = plugin / "example-standalone/Standalone.csproj"
     entry = app.parent / "Program.cs"
     source = entry.read_text()

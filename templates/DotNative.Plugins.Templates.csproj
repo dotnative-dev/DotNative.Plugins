@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <PackageId>DotNative.Plugins.Templates</PackageId>
-    <Version>0.1.0-preview.18</Version>
+    <Version>0.1.0-preview.19</Version>
     <PackageType>Template</PackageType>
     <Description>Framework-independent Kotlin/Swift native service plugin template with static C# APIs.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
