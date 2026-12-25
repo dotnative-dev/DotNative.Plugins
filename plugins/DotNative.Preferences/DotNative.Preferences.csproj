@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>0.1.0-preview.4</Version>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <DotNativePluginKind>Native</DotNativePluginKind>
+    <DotNativePluginEntry>PreferencesPlugin</DotNativePluginEntry>
+    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
+      >../dotNative</DotNativeSourceRoot>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Platform/**/*;buildTransitive/**/*" />
+    <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+    <ProjectReference
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <PackageReference
+      Include="DotNative"
+      Version="0.1.0-beta.6"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="LICENSE" />
+    <None Include="LICENSE" Pack="true" PackagePath="LICENSE" />
+    <None Remove="ORIGIN.md" />
+    <None Include="ORIGIN.md" Pack="true" PackagePath="ORIGIN.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Preferences.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/**/*" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!-- Typed contract (PreferencesContract.cs): the generator emits the managed client; native
+    sources Platform/*/DotNative.Preferences.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin generate'.
+    In-repo builds get the generator through DotNativeSourceRoot; the NuGet DotNative package
+    gains it with the next DotNative release. -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>
