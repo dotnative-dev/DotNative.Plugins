@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Version>0.1.0-preview.2</Version>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DotNativePluginKind>Managed</DotNativePluginKind>
+    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
+      >../dotNative</DotNativeSourceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <PackageReference
+      Include="DotNative"
+      Version="0.1.0-beta.6"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <ProjectReference
+      Include="../DotNative.FilePicker/DotNative.FilePicker.csproj"
+      Condition="Exists('../DotNative.FilePicker/DotNative.FilePicker.csproj')"
+    />
+    <PackageReference
+      Include="DotNative.FilePicker"
+      Version="0.1.0-preview.1"
+      Condition="!Exists('../DotNative.FilePicker/DotNative.FilePicker.csproj')"
+    />
+    <None Remove="README.md;LICENSE;ORIGIN.md" />
+    <None Include="README.md;LICENSE;ORIGIN.md" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>
