@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="dotnative.local.props" Condition="Exists('dotnative.local.props')" />
+  <PropertyGroup>
+    <Version>0.1.0-preview.2</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''">$(MSBuildThisFileDirectory)../dotNative</DotNativeSourceRoot>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RootNamespace>DotNative.WheelTimePicker</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <DotNativePluginKind>Native</DotNativePluginKind>
+    <DotNativePluginEntry>DotNativeWheelTimePickerPlugin</DotNativePluginEntry>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj" Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md;LICENSE" Pack="true" PackagePath="/" />
+    <None Update="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+    <None Update="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>DotNative.WheelTimePicker.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <Compile Remove="tests/**/*.cs" />
+    <None Remove="tests/**/*" />
+    <PackageReference Include="DotNative" Version="0.1.0-beta.6" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
+  </ItemGroup>
+  <!--
+    Typed contract (WheelTimePickerContract.cs): the generator emits the managed client; the native
+    sources Platform/*/DotNative.WheelTimePicker.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate' and are checked at build time (DNCH100). The NuGet fallback above only carries the
+    generator from the next DotNative release on.
+  -->
+  <Import Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets" Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')" />
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>
