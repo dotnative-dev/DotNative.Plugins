@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Standalone/**</DefaultItemExcludes>
+    <DotNativePluginEntry>FilePickerPlugin</DotNativePluginEntry>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>0.1.0-preview.3</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>System file picker and bounded read-only streams for DotNative on five platforms.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <PackageReference
+      Include="DotNative"
+      Version="0.1.0-rc.7"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Platform/**/*;buildTransitive/**/*" />
+    <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="README.md" />
+    <None Remove="LICENSE" />
+    <None Include="LICENSE" Pack="true" PackagePath="LICENSE" />
+    <None Remove="ORIGIN.md" />
+    <None Include="ORIGIN.md" Pack="true" PackagePath="ORIGIN.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
+  </ItemGroup>
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>

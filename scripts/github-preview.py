@@ -11,7 +11,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = 'kantagara/DotNative.Plugins'
+REPOSITORY = 'dotnative-dev/DotNative.Plugins'
 VERSION = '0.1.0-preview.18'
 SAMPLES = {'Maui': 'Maui', 'Avalonia': 'Avalonia', 'Uno': 'Uno',
            'AvaloniaMobile': 'Avalonia', 'UnoMobile': 'Uno'}

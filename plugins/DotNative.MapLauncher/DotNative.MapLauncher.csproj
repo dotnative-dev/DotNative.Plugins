@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Version>0.1.0-preview.2</Version>
+    <Description>Map Launcher services for DotNative.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DotNativePluginEntry>MapLauncherPlugin</DotNativePluginEntry>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <PackageReference
+      Include="DotNative"
+      Version="0.1.0-rc.7"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <None Remove="Platform/**/*;buildTransitive/**/*" />
+    <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+    <None Remove="README.md;ORIGIN.md;LICENSE" />
+    <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.Tests" />
+    <None Remove="dotnative/contracts.lock" />
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>

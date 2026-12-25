@@ -1,0 +1,706 @@
+{
+  "DotNative.AppTrackingTransparency": {
+    "path": "plugins/DotNative.AppTrackingTransparency",
+    "source": "https://github.com/kantagara/DotNative.AppTrackingTransparency",
+    "refs": {
+      "heads/codex/net10-only": [
+        "c4a7587d974ec64482a0956eb4271e17ed942363"
+      ],
+      "heads/codex/typed-contracts": [
+        "4b785f728845d4573494e0a7f523e1186e92f266"
+      ],
+      "heads/main": [
+        "45439d57edebea088f2d2d97677706fe59aa856e"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "cd19944be30e5dc9a1731bce292a776497817ce9",
+        "3907930ecab043be23d43a1f6f6bb6887e5f15f0"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "45439d57edebea088f2d2d97677706fe59aa856e"
+      ]
+    }
+  },
+  "DotNative.Camera": {
+    "path": "plugins/DotNative.Camera",
+    "source": "https://github.com/kantagara/DotNative.Camera",
+    "refs": {
+      "heads/codex/net10-only": [
+        "17dd7266253035a2c06af3a661cdffb3e2d7bd57"
+      ],
+      "heads/codex/typed-contracts": [
+        "ba9bd01a6405ec9b3963968f0f6434353a65ee49"
+      ],
+      "heads/main": [
+        "87f8e829262ecda7c36edda59af0098036973343"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "afdcedd57eeb87ca8a9595492c15da3fb84a28c2",
+        "40c1b04189a4d08e9493adb716f052df200ba43b"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "253944b25a5e4788abc1ab06d36957b182157bea"
+      ]
+    }
+  },
+  "DotNative.Cognito": {
+    "path": "plugins/DotNative.Cognito",
+    "source": "https://github.com/kantagara/DotNative.Cognito",
+    "refs": {
+      "heads/main": [
+        "00655d4da750b6a5430e2576cc66a28b46ecfd5d"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "c92ff11a92f818107beb6d4d6aa46f4518b19990"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "50a4258e2f1a35702ee6543638015d131ae61a48"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "d4c316b1527607fa6268a47777e2fdfbaf4e75d7",
+        "00655d4da750b6a5430e2576cc66a28b46ecfd5d"
+      ]
+    }
+  },
+  "DotNative.Composition": {
+    "path": "plugins/DotNative.Composition",
+    "source": "https://github.com/kantagara/DotNative.Composition",
+    "refs": {
+      "heads/main": [
+        "24cfb22bf5b77c079366694c30b16ba11e83b149"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "5fecb4d3df3a00b2d682e5e0a85c648d77c7e2a2",
+        "8230f3af5e29b232407d5304dc3e5e707cf74fcd"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "30fb35bad9a19ce877d47e2f3f6f8e0c24bcaa92",
+        "24cfb22bf5b77c079366694c30b16ba11e83b149"
+      ]
+    }
+  },
+  "DotNative.Connectivity": {
+    "path": "plugins/DotNative.Connectivity",
+    "source": "https://github.com/kantagara/DotNative.Connectivity",
+    "refs": {
+      "heads/codex/net10-only": [
+        "5f9d00de19bac98e271c884d36a740df7309147b"
+      ],
+      "heads/main": [
+        "6df9ed2b11b7e61708c7aeb64e0769f05d7161d6"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "e482d17055b487ca31ab23c1b686cc2203b54253",
+        "70c840093218e7c7c2398dbf386e253d0fae0b3d"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "6df9ed2b11b7e61708c7aeb64e0769f05d7161d6"
+      ]
+    }
+  },
+  "DotNative.DesktopShell": {
+    "path": "archive/DotNative.DesktopShell",
+    "source": "https://github.com/kantagara/DotNative.DesktopShell",
+    "refs": {
+      "heads/main": [
+        "11c3c80912a4f5c879a205d3dd9959b9ab8ad918"
+      ]
+    }
+  },
+  "DotNative.DeviceInfo": {
+    "path": "plugins/DotNative.DeviceInfo",
+    "source": "https://github.com/kantagara/DotNative.DeviceInfo",
+    "refs": {
+      "heads/codex/net10-only": [
+        "9934406c1ce7b1d101b08b8a2bc1d22c99b3bbd7"
+      ],
+      "heads/main": [
+        "d980d3f32fc4fd2a57e080ab93b3c04abc2145fa"
+      ],
+      "tags/v0.1.0-preview.10": [
+        "b7500b0d6c7deaa21ba8febfeacf3dd1584f3d07",
+        "0bbc5d358a8d6301d4b38b1ed03b19245c73b88f"
+      ],
+      "tags/v0.1.0-preview.11": [
+        "d980d3f32fc4fd2a57e080ab93b3c04abc2145fa"
+      ]
+    }
+  },
+  "DotNative.FilePicker": {
+    "path": "plugins/DotNative.FilePicker",
+    "source": "https://github.com/kantagara/DotNative.FilePicker",
+    "refs": {
+      "heads/codex/desktop-paths": [
+        "c45569bcaecd5b0e6a0f4f87b8cea7fce07626f4"
+      ],
+      "heads/codex/standalone-plugin-sdk": [
+        "ada3b195c250ca38355146cdeef2d8fb55d8d4c9"
+      ],
+      "heads/main": [
+        "9cfe15ecd56e35b466d654deecaebc75b2c39627"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "1cad64e6972dce49601f192f42c994bb0f2eb3bb",
+        "51d8c7910e84479e7a54828d7a4fad99b889c2e0"
+      ],
+      "tags/v0.1.0-preview.18": [
+        "9cfe15ecd56e35b466d654deecaebc75b2c39627"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "1f78b4a0a063eb4f7ea282126abe9561c771cb96",
+        "a23174d00d45acefdfbdf694a954379f8b468c64"
+      ]
+    }
+  },
+  "DotNative.Firebase": {
+    "path": "plugins/DotNative.Firebase",
+    "source": "https://github.com/kantagara/DotNative.Firebase",
+    "refs": {
+      "heads/main": [
+        "7108f61578c0c04dd88885d175b050e5e08c6543"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "b66c004ec925c28d2718459c8c34293e10120373",
+        "a8800eb52d468fcbdb341867e2b1e3adebce6edb"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "c3ff3188fa6ea60863ab69e6b252554c5b1103e6"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "19405aeeadb92ad5704448e3316169e4dc39cdcb",
+        "7108f61578c0c04dd88885d175b050e5e08c6543"
+      ]
+    }
+  },
+  "DotNative.Geolocator": {
+    "path": "plugins/DotNative.Geolocator",
+    "source": "https://github.com/kantagara/DotNative.Geolocator",
+    "refs": {
+      "heads/codex/net10-only": [
+        "0af6fbe489349b89882de02cbfc370b6b98016c5"
+      ],
+      "heads/codex/typed-contracts": [
+        "c54fb970b7474c22c8cc823bb8562406232e88c8"
+      ],
+      "heads/main": [
+        "e994c1617ed667cc3353cce8eaaa71d04ded86d9"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "a8427b310ecbc70728805827ad830c09f62dd270",
+        "9a4f197ccad542a9a2f87479fff903264026d473"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "394418be8969adc2caef7bf1536fb754482e67d2"
+      ]
+    }
+  },
+  "DotNative.GoogleMobileAds": {
+    "path": "plugins/DotNative.GoogleMobileAds",
+    "source": "https://github.com/kantagara/DotNative.GoogleMobileAds",
+    "refs": {
+      "heads/main": [
+        "d99ca7dd0547dbf9130380a4e838491569940211"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "16211d74b2b7bef5d5acdc160c77fda1414a52c0",
+        "f93ad95b979ff8389fd93442e8751957941c27ce"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "0eda874eb63e9b3885f7fc8f7e7e5866a81c4361",
+        "82145145aefa333fe88630fcf8b935bf2c60d996"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "373f8e946a615f278bb257e51502e11d0a7a2cf5",
+        "d99ca7dd0547dbf9130380a4e838491569940211"
+      ]
+    }
+  },
+  "DotNative.Hive": {
+    "path": "plugins/DotNative.Hive",
+    "source": "https://github.com/kantagara/DotNative.Hive",
+    "refs": {
+      "heads/codex/net10-only": [
+        "c2a31934a0b000256bc404ebf9de09dee9cb821e"
+      ],
+      "heads/main": [
+        "c32d0e7f90c3773c7506459b91aee6a64c3f9074"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "a96a1ebff115431c0c0d0709f13310d77c6b3c3a",
+        "fa1c31dcdf64b0540217740aecb7c7631bc1ccc2"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "365a95389a24ea0a793d8cca08a55b92549f0e6b",
+        "f39966efb24386a70730e0063cd2fa8c2d380aaa"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "c32d0e7f90c3773c7506459b91aee6a64c3f9074"
+      ]
+    }
+  },
+  "DotNative.ImagePicker": {
+    "path": "plugins/DotNative.ImagePicker",
+    "source": "https://github.com/kantagara/DotNative.ImagePicker",
+    "refs": {
+      "heads/main": [
+        "6446d538aa3ace162b92277ef8049c1c4afcab02"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "364009ba13879ac775c5521dc6c82030e62a02ce",
+        "735d12cf22182db3d8574370aadd69feb0e57dac"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "15b0e06fa6e2e67798eae8e3db41a408245bdb2f",
+        "6446d538aa3ace162b92277ef8049c1c4afcab02"
+      ]
+    }
+  },
+  "DotNative.InAppWebView": {
+    "path": "plugins/DotNative.InAppWebView",
+    "source": "https://github.com/kantagara/DotNative.InAppWebView",
+    "refs": {
+      "heads/codex/net10-only": [
+        "8439358f24ed2c99d4e8d9724312799e69671190"
+      ],
+      "heads/codex/typed-contracts": [
+        "e6234d905308e96517c0b9a911cd795d254a2ea9"
+      ],
+      "heads/main": [
+        "ed2bc216086e82e8c49c905c9c98179a069a56af"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "85b8e60bc7ef90af0a24ed78e8babac6a2c2f45e",
+        "6ddcbcbe3933eec9c5050e468936ab8b18da045d"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "ed2bc216086e82e8c49c905c9c98179a069a56af"
+      ]
+    }
+  },
+  "DotNative.Launcher": {
+    "path": "plugins/DotNative.Launcher",
+    "source": "https://github.com/kantagara/DotNative.Launcher",
+    "refs": {
+      "heads/codex/net10-only": [
+        "545aebf6988a95abfaf6407804f4bf3a7861b40d"
+      ],
+      "heads/main": [
+        "bbcc0f8eb97b588c19aa33a7cc3ece1adb6dee62"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "61bedbab18400ee87fb1dd5b51e48644a88afd9f",
+        "11c5b3537554c8fda49a14699dd17f15c08306cf"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "bbcc0f8eb97b588c19aa33a7cc3ece1adb6dee62"
+      ]
+    }
+  },
+  "DotNative.LocalAuth": {
+    "path": "plugins/DotNative.LocalAuth",
+    "source": "https://github.com/kantagara/DotNative.LocalAuth",
+    "refs": {
+      "heads/codex/net10-only": [
+        "5cdc5ce143ac7b88f3225ae21fd7c8e719c18c8e"
+      ],
+      "heads/codex/typed-contracts": [
+        "61651a0ea7ef714c74891cea05899eb949251209"
+      ],
+      "heads/main": [
+        "c287b007d945afa67e8278d4911ef3f5e7d17238"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "787e929e288f6827ada22585f5e7246e126a1f0c",
+        "0321bdc3a1897bfcaa4020c38df9c086c8efb653"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "c287b007d945afa67e8278d4911ef3f5e7d17238"
+      ]
+    }
+  },
+  "DotNative.LocalDatabase": {
+    "path": "plugins/DotNative.LocalDatabase",
+    "source": "https://github.com/kantagara/DotNative.LocalDatabase",
+    "refs": {
+      "heads/codex/net10-only": [
+        "afc01373cbe31fdeb66a83df0fcf82d53d5592ee"
+      ],
+      "heads/main": [
+        "99a387c50dc8d5480bb0dccd3641f8c32b279f55"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "ed27ec1f4a07a6fc8c9cef9ee4316fe6b389ab88",
+        "66c35fb222bdc7199782c4ba27724ce894feccc2"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "99a387c50dc8d5480bb0dccd3641f8c32b279f55"
+      ]
+    }
+  },
+  "DotNative.LocalNotifications": {
+    "path": "plugins/DotNative.LocalNotifications",
+    "source": "https://github.com/kantagara/DotNative.LocalNotifications",
+    "refs": {
+      "heads/codex/net10-only": [
+        "3793e7797738afefc95aa6981be43a6773d68ca4"
+      ],
+      "heads/codex/typed-contracts": [
+        "7909e1fac7f11f14ec0246df5639a14b7e8c94cc"
+      ],
+      "heads/main": [
+        "2ee65238ad8566d00a3bb1ec1d242ad04eec96e9"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "7f2875b004ff7b55bfd4681057ce9b4a580f0d82",
+        "55955868ffff1d97f5638c7a8d688b33b828057b"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "2ee65238ad8566d00a3bb1ec1d242ad04eec96e9"
+      ]
+    }
+  },
+  "DotNative.Localization": {
+    "path": "plugins/DotNative.Localization",
+    "source": "https://github.com/kantagara/DotNative.Localization",
+    "refs": {
+      "heads/main": [
+        "a44daa89a02191ff1250fef0a921a9b58a2a3b8c"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "2838d8c20875fdb64b6f0daad6ca1c41e8cd535d",
+        "f48b99f76e4ac7d94faed2d224c42932226ade8b"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "ee3a444e95be4339e86dddf952c172f4fb83b8bd",
+        "a44daa89a02191ff1250fef0a921a9b58a2a3b8c"
+      ]
+    }
+  },
+  "DotNative.MapLauncher": {
+    "path": "plugins/DotNative.MapLauncher",
+    "source": "https://github.com/kantagara/DotNative.MapLauncher",
+    "refs": {
+      "heads/main": [
+        "cdf8a787233b462e14f95dddf17b0ce66bd244cd"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "875a3dcf864614284c260749d4ac79d5c2310c31",
+        "7fbbc79affb835fe2211893752cdcc30dd04207c"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "50ac81fbbe64b98d24a49e2ea17f553ead1e651b",
+        "cdf8a787233b462e14f95dddf17b0ce66bd244cd"
+      ]
+    }
+  },
+  "DotNative.NativeDatePicker": {
+    "path": "plugins/DotNative.NativeDatePicker",
+    "source": "https://github.com/kantagara/DotNative.NativeDatePicker",
+    "refs": {
+      "heads/codex/net10-only": [
+        "078238ed0cad3ecb2ddb67442ed645fd407bf71e"
+      ],
+      "heads/codex/typed-contracts": [
+        "50c90f13ba91d7ccf30b8f1f90a9ccee8b1732a7"
+      ],
+      "heads/main": [
+        "7113b02d42e5960caeba3cba21eaa29953acdb7a"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "2fbf11e3fb41e5121b71a7cb68a91d276d026353",
+        "048bfe719c32b93acc6fee69cee977e095e636f9"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "7113b02d42e5960caeba3cba21eaa29953acdb7a"
+      ]
+    }
+  },
+  "DotNative.PackageInfo": {
+    "path": "plugins/DotNative.PackageInfo",
+    "source": "https://github.com/kantagara/DotNative.PackageInfo",
+    "refs": {
+      "heads/codex/net10-only": [
+        "2dfaa754450794422e464327dd9e19d717373419"
+      ],
+      "heads/main": [
+        "44ccc86b2cf7946841e2c8b4144372856eb30c87"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "016e3cc92da9120149e21ea811bd5b11686d456e",
+        "8bfbc5d99d8d31f2c5f33fa7a75b7a27cf1af722"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "44ccc86b2cf7946841e2c8b4144372856eb30c87"
+      ]
+    }
+  },
+  "DotNative.Paths": {
+    "path": "plugins/DotNative.Paths",
+    "source": "https://github.com/kantagara/DotNative.Paths",
+    "refs": {
+      "heads/codex/net10-only": [
+        "a7909426c93d43cbf958927e1efe8995e2765f73"
+      ],
+      "heads/main": [
+        "fcfba6df71a5e7f399c98c5ef6bca6b36afd3010"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "0a5623d8c76f123ed57788d480cba25b19c9a2da",
+        "73a02a0e4bcea3572c8cef563ceee1c6fd4e7ca6"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "fcfba6df71a5e7f399c98c5ef6bca6b36afd3010"
+      ]
+    }
+  },
+  "DotNative.PdfView": {
+    "path": "plugins/DotNative.PdfView",
+    "source": "https://github.com/kantagara/DotNative.PdfView",
+    "refs": {
+      "heads/main": [
+        "eeef8b0dc7f7151558a9ad3a982c359fec680a51"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "ac75b08982f2e1a5723594b4bc83be5e07783a25",
+        "ac6614d552bbf70df098a636c94f8198ddd9ceba"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "615d4659bb2e121f62ffe90cf4e4bfe8386f0a44",
+        "14bfb9133e673a8706b63574e516e52d9d25d518"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "86a7be6aa7051082e56f6b277b1e0e5ffebca91f",
+        "eeef8b0dc7f7151558a9ad3a982c359fec680a51"
+      ]
+    }
+  },
+  "DotNative.Permissions": {
+    "path": "plugins/DotNative.Permissions",
+    "source": "https://github.com/kantagara/DotNative.Permissions",
+    "refs": {
+      "heads/codex/net10-only": [
+        "c857650bd84b5707122b1685983f6a9d86dfa579"
+      ],
+      "heads/codex/standalone-plugin-sdk": [
+        "4c24a383e70cbeb47d3621c34d269d1c72bb8538"
+      ],
+      "heads/codex/typed-contracts": [
+        "bf432be9964eedcbeceeb6332df60c422a9b2f63"
+      ],
+      "heads/main": [
+        "c65dac1f01a15f6b7a4f4ec7ddf6bec6b43dd32b"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "eaec5a5bc4c6c71e51a2a7956d84fc4b110426f8",
+        "56415df6e0dbd54700323c43643502cd17f3bab8"
+      ],
+      "tags/v0.1.0-preview.18": [
+        "5e06b032a78f56c6514f0f3e18044846bdca6052"
+      ]
+    }
+  },
+  "DotNative.Preferences": {
+    "path": "plugins/DotNative.Preferences",
+    "source": "https://github.com/kantagara/DotNative.Preferences",
+    "refs": {
+      "heads/codex/preferences-preview-portability": [
+        "18b948c0994cdcb5aa22654a257c43dd3aeeabe4"
+      ],
+      "heads/main": [
+        "fdfd3e6c5f8043cf8b3d105711d27c1950f8c8d3"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "74293ab69cecf0783988131de6d4eaf3814ca656",
+        "400a44ea0599f884ff66cddbca60a9b6a7a02c61"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "f5158bb45af1b09a23880e8c3b86ec4f84f4ad6a",
+        "18b948c0994cdcb5aa22654a257c43dd3aeeabe4"
+      ],
+      "tags/v0.1.0-preview.4": [
+        "2471d0e03fbe9f975c203f5b88a16bf40bc15d29",
+        "fdfd3e6c5f8043cf8b3d105711d27c1950f8c8d3"
+      ]
+    }
+  },
+  "DotNative.SecureStorage": {
+    "path": "plugins/DotNative.SecureStorage",
+    "source": "https://github.com/kantagara/DotNative.SecureStorage",
+    "refs": {
+      "heads/codex/standalone-plugin-sdk": [
+        "cd9610cb341b737f930a06d13c22621e36b30549"
+      ],
+      "heads/codex/typed-contracts": [
+        "fb4907dd6e4c25f34f522d7a3df27a0567a2cb83"
+      ],
+      "heads/main": [
+        "7ba5a501e22f6cdd351e9e336126e6bf4f72b434"
+      ],
+      "tags/v0.1.0-preview.18": [
+        "ce6a719db8031f91d579120effeba5a8ab4a3978"
+      ],
+      "tags/v0.1.0-preview.3": [
+        "7aada9198a9a76a0c6995abe7addd1b3d1bbb302",
+        "504f6831fef4ba749b39283b0af931a8347c899b"
+      ],
+      "tags/v0.1.0-preview.4": [
+        "8abd685710b4ef34a3ae234372b0eb82c2f93f49",
+        "fdf0df5818a642889cdbc0c9f7338d54d1088ec5"
+      ]
+    }
+  },
+  "DotNative.Sensors": {
+    "path": "plugins/DotNative.Sensors",
+    "source": "https://github.com/kantagara/DotNative.Sensors",
+    "refs": {
+      "heads/codex/net10-only": [
+        "a63e7fbd3509e3fce33d184013dfee4042462de3"
+      ],
+      "heads/codex/standalone-plugin-sdk": [
+        "fd7e1ed3929538cf8ea4360f6509b0d11ba83644"
+      ],
+      "heads/codex/typed-contracts": [
+        "5fda01d75026ac3cea9483763dcc21cafc5cf6d3"
+      ],
+      "heads/main": [
+        "7e577181995bfa1b2a66da8115a1d371eb0e2d4b"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "420df774386386be914e7003baf27a59a176b99e",
+        "3a778c797c3962af6b22237ed36d6e8d8f9aaa2e"
+      ],
+      "tags/v0.1.0-preview.18": [
+        "7e577181995bfa1b2a66da8115a1d371eb0e2d4b"
+      ]
+    }
+  },
+  "DotNative.Share": {
+    "path": "plugins/DotNative.Share",
+    "source": "https://github.com/kantagara/DotNative.Share",
+    "refs": {
+      "heads/main": [
+        "452b0894c7aa539c50464be3417ba2aa49f5f16d"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "dc82e88f28a4d0411e55054280cf3f79446091ca",
+        "75079f0fae294a2122c0dd041036b5d9b597339f"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "f3e3cf28f7fd7e02607f750642541f77c3e93eaa",
+        "452b0894c7aa539c50464be3417ba2aa49f5f16d"
+      ]
+    }
+  },
+  "DotNative.Svg": {
+    "path": "plugins/DotNative.Svg",
+    "source": "https://github.com/kantagara/DotNative.Svg",
+    "refs": {
+      "heads/main": [
+        "a8b3c79386e339c23e40c2aa697bd7abbbe966b8"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "7bd5c583d173cdc697964ce6b0a2765985e6bae7",
+        "0f2773412112eee7ff23192b89d436899ce9654f"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "d25aeb86f640c366320c6de7c48c671d557e7389",
+        "a8b3c79386e339c23e40c2aa697bd7abbbe966b8"
+      ]
+    }
+  },
+  "DotNative.Toast": {
+    "path": "plugins/DotNative.Toast",
+    "source": "https://github.com/kantagara/DotNative.Toast",
+    "refs": {
+      "heads/main": [
+        "133d0c4e3b6887f964b7a7a0a2e28e23ebef3568"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "d0b9ea8ec83a0bcbb2427d75b95132a2c4dbe95a",
+        "02533af2ba87e4020340fd3318955b73def7d86c"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "adec62ccda384d084101e7842c5a70642ecfd4c0",
+        "133d0c4e3b6887f964b7a7a0a2e28e23ebef3568"
+      ]
+    }
+  },
+  "DotNative.VideoPlayer": {
+    "path": "plugins/DotNative.VideoPlayer",
+    "source": "https://github.com/kantagara/DotNative.VideoPlayer",
+    "refs": {
+      "heads/codex/net10-only": [
+        "1193da10c016930cd1c7e874cb2fcff7040c76c4"
+      ],
+      "heads/codex/typed-contracts": [
+        "c5a5039acda5bcfc2c82ec02125aca64596c018a"
+      ],
+      "heads/main": [
+        "ffae3d2d655ffdee53ff75526e148169f657c351"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "5cae55bd1af4597e69ec553b24307a5795524830",
+        "b4af16d98c1a452e04f890d8515085fcc78c331d"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "ffae3d2d655ffdee53ff75526e148169f657c351"
+      ]
+    }
+  },
+  "DotNative.WebView": {
+    "path": "plugins/DotNative.WebView",
+    "source": "https://github.com/kantagara/DotNative.WebView",
+    "refs": {
+      "heads/codex/net10-only": [
+        "39f42f4248f556d0bc92844c668132e1d9f25caf"
+      ],
+      "heads/codex/typed-contracts": [
+        "b0d093f397f5b56fa68ec1cbb2dffe0af7837734"
+      ],
+      "heads/main": [
+        "36d4783d9a25b0e1cdaaabcabb76f22bd0538fe5"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "86781a3c0655a801cb5fa6aa02d36e72fadac7fc",
+        "d1c654a0cb5baf9c162d5a50df1bd695cbe76ffd"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "36d4783d9a25b0e1cdaaabcabb76f22bd0538fe5"
+      ]
+    }
+  },
+  "DotNative.WheelDatePicker": {
+    "path": "plugins/DotNative.WheelDatePicker",
+    "source": "https://github.com/kantagara/DotNative.WheelDatePicker",
+    "refs": {
+      "heads/main": [
+        "1c397b9bd64d165385f3960408e64a06488762a1"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "ecfcf6b4c846005d6fda457867f945ef4fadd881",
+        "f3739395a000ffd30c6a54b2f1c4671e7226f1fb"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "d40a1b053943a1723e644cb605613e13a9844e8b",
+        "1c397b9bd64d165385f3960408e64a06488762a1"
+      ]
+    }
+  },
+  "DotNative.WheelTimePicker": {
+    "path": "plugins/DotNative.WheelTimePicker",
+    "source": "https://github.com/kantagara/DotNative.WheelTimePicker",
+    "refs": {
+      "heads/main": [
+        "5dda29d34f5adaf60b444f4d795eacf00bfb6be8"
+      ],
+      "tags/v0.1.0-preview.1": [
+        "520e80ab384bf9eea63e48bf92fabbf2b520c7af",
+        "59b96dccb1990b18c75d5c21df87a4c6d7311f2e"
+      ],
+      "tags/v0.1.0-preview.2": [
+        "1c84d55a7d09187a332aa9b310bd48a1c8b4b5e1",
+        "5dda29d34f5adaf60b444f4d795eacf00bfb6be8"
+      ]
+    }
+  }
+}
