@@ -12,6 +12,8 @@
     <DotNativePluginEntry>PPluginNativeSymbolPlugin</DotNativePluginEntry>
   </PropertyGroup>
   <ItemGroup>
+    <AdditionalFiles Include="dotnative/contracts.lock" Condition="Exists('dotnative/contracts.lock')" />
+    <None Update="dotnative/contracts.lock" Pack="true" PackagePath="dotnative/contracts.lock" />
     <None
       Update="Platform/**/*;buildTransitive/**/*;README.md"
       Pack="true"
@@ -31,6 +33,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UseFrameworkChannels)' != 'true'">
     <Compile Remove="FrameworkApi.cs" />
+    <!-- Use only the compiler from rc.7. The shared runtime comes from Core. -->
+    <PackageDownload Include="DotNative" Version="[0.1.0-rc.7]" />
+    <Analyzer Include="$(NuGetPackageRoot)/dotnative/0.1.0-rc.7/analyzers/dotnet/cs/DotNative.Contracts.Generator.dll" />
     <PackageReference Include="DotNative.Plugins.Core" Version="0.1.0-preview.19" />
     <PackageReference
       Include="DotNative.Plugins.Build"
@@ -42,6 +47,10 @@
       Version="10.0.0"
     />
   </ItemGroup>
+  <Target Name="RequireGeneratedContracts" BeforeTargets="CoreCompile;GetDotNativePluginAssets;_GetPackageFiles">
+    <Error Condition="!Exists('dotnative/contracts.lock')"
+           Text="Generate bindings in $(MSBuildProjectDirectory) with dotnet tool restore and dotnet tool run dotnative -- plugin generate --project ." />
+  </Target>
   <Import
     Project="buildTransitive/PluginTemplate.targets"
     Condition="'$(DotNativePluginExport)' == 'true'"

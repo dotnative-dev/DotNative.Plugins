@@ -12,7 +12,34 @@ A native service plugin with a static C# API. No Rust and no UI framework depend
 Use the .NET 10 SDK. The plugin targets `net10.0` and the MAUI example needs the corresponding Android or iOS workload.
 
 Configure a NuGet source containing the SDK preview packages before building.
-Download preview packages from https://github.com/dotnative-dev/DotNative.Plugins/releases and add that folder as a NuGet source alongside nuget.org. They are not published to nuget.org.
+Build preview.19 with `bash scripts/pack-standalone-plugins.sh` in
+[DotNative.Plugins](https://github.com/dotnative-dev/DotNative.Plugins).
+Add the resulting `artifacts/standalone-plugins/packages` folder alongside nuget.org.
+
+## Generate and implement the contract
+
+From this project directory, restore the pinned local tool and generate once
+before building. Repeat generation when you change `NativeContract.cs`.
+
+```sh
+dotnet tool restore
+dotnet tool run dotnative -- plugin generate --project .
+dotnet tool run dotnative -- plugin generate --project . --check
+```
+
+The internal `IPPluginNativeSymbolInfo` contract defines the wire API. For example,
+add `string Model();`, regenerate, implement `model` in the five platform folders,
+and expose the result through the service. Bump the channel version for breaking
+changes. Only use synchronous methods for immediate lookups. The sample checks
+cancellation before the lookup and cannot interrupt it once started. Use
+`Task<T>` in the contract for operations that wait for I/O or user interaction.
+
+The C# compiler generates `PPluginNativeSymbolInfoClient` during build. Commit
+`Platform/*/*.Contracts.g.*` and `dotnative/contracts.lock` with the contract.
+Use the last command above in CI. Edit the platform implementations directly
+and leave generated files to the tool. Consumers need no CLI.
+
+## Test and pack
 
 ```sh
 dotnet run --project example-standalone

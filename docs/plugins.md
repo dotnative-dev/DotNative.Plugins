@@ -39,6 +39,8 @@ The rc.7 framework already defines PluginRuntime, IPlatformChannels and IUiDispa
 
 ## Add or pack a plugin
 
+Use [typed contracts](standalone-plugins.md#create-a-typed-native-plugin) by default for new native services. Keep the public C# service separate from its internal channel interface. Generate bindings from that interface and commit them with the lock file. Pure managed plugins need no native contract.
+
 Start with the [SDK template](../templates/DotNative.Plugin). First-party projects under plugins/DotNative.Name import `../SharedPlugin.props` after declaring the entry point. Keep each native backend and its buildTransitive assets inside the plugin. Never reference a UI framework directly in the default package. The catalog packer enforces this policy. Retain the SDK template's conditional framework build for external projects.
 
 ```sh

@@ -76,8 +76,11 @@ with archive("DotNative.Plugins.Templates") as package:
     files = package.namelist()
     assert "content/DotNative.Plugin/.template.config/template.json" in files
     assert "content/DotNative.Plugin/example-maui/App.cs" in files
+    assert "content/DotNative.Plugin/NativeContract.cs" in files
+    assert "content/DotNative.Plugin/.config/dotnet-tools.json" in files
+    assert not any(name.endswith("contracts.lock") or ".Contracts.g." in name for name in files)
     assert not any("DotNative.Cli" in name or name.endswith((".rs", "Cargo.toml", "dotnative.local.props")) for name in files)
-print("PASS dotnet-new template package: native sources, examples, no CLI or Rust dependency")
+print("PASS dotnet-new template package: typed contract, tool manifest, native sources and examples")
 
 for adapter in ("Maui", "Avalonia", "Uno"):
     with archive("DotNative.Plugins." + adapter) as package:

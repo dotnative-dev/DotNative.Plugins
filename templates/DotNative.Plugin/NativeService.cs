@@ -1,3 +1,4 @@
+using DotNative.Generated;
 using DotNative.Plugins;
 
 namespace PluginTemplate;
@@ -9,11 +10,19 @@ public interface INativeService
 
 public sealed class NativeService(IPlatformChannels channels) : INativeService
 {
-    public async Task<string> ReadAsync(CancellationToken cancellationToken = default) =>
-        (string)
-            (
-                await channels
-                    .Get("dotnative.plugins.pluginchannel")
-                    .InvokeAsync("read", cancellationToken: cancellationToken)
-            )!;
+    private readonly IPPluginNativeSymbolInfo client = new PPluginNativeSymbolInfoClient(channels);
+
+    public Task<string> ReadAsync(CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<string>(cancellationToken);
+        try
+        {
+            return Task.FromResult(client.Read());
+        }
+        catch (Exception error)
+        {
+            return Task.FromException<string>(error);
+        }
+    }
 }

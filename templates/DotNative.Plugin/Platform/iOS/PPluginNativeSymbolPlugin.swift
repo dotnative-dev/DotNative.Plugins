@@ -1,8 +1,11 @@
 import UIKit
-@MainActor enum PPluginNativeSymbolPlugin {
+
+@MainActor final class PPluginNativeSymbolPlugin: PPluginNativeSymbolInfo {
     static func register() {
-        NativeChannels.channel("dotnative.plugins.pluginchannel").handle("read") { _, reply in
-            reply.success(.string("iOS: " + UIDevice.current.systemVersion))
-        }
+        PPluginNativeSymbolInfoChannel.register(PPluginNativeSymbolPlugin())
+    }
+
+    func read() -> String {
+        "iOS: " + UIDevice.current.systemVersion
     }
 }

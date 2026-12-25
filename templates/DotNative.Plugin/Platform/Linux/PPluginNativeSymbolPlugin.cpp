@@ -1,8 +1,18 @@
-#include <DotNativePlugins.hpp>
+#include "PluginTemplate.Contracts.g.hpp"
 #include <sys/utsname.h>
+
+namespace {
+class SystemInfo final : public DotNative::Generated::PPluginNativeSymbolInfo {
+public:
+    std::string read() override {
+        utsname info{};
+        if (uname(&info) != 0)
+            throw dotnative::ChannelError("os_error", "uname failed");
+        return std::string(info.sysname) + ": " + info.release;
+    }
+};
+}
+
 void PPluginNativeSymbolPlugin(const dotnative::PluginRegistrar& registrar) {
-    registrar.Channel("dotnative.plugins.pluginchannel").Handle("read", [](const dotnative::Value&, std::shared_ptr<dotnative::Reply> reply) {
-        utsname info{}; if (uname(&info) != 0) { reply->Error("os_error", "uname failed"); return; }
-        reply->Success(std::string(info.sysname) + ": " + info.release);
-    });
+    DotNative::Generated::RegisterPPluginNativeSymbolInfo(registrar, std::make_shared<SystemInfo>());
 }

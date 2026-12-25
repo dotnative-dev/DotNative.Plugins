@@ -1,7 +1,12 @@
 package com.dotnative.plugins
+
 import android.app.Activity
-fun PPluginNativeSymbolPlugin(activity: Activity) {
-    NativeChannels.channel("dotnative.plugins.pluginchannel").handle("read") { _, reply ->
-        reply.success("Android: " + android.os.Build.MODEL)
+import android.os.Build
+
+class PPluginNativeSymbolPlugin(activity: Activity) : PPluginNativeSymbolInfo {
+    init {
+        PPluginNativeSymbolInfoChannel.register(this)
     }
+
+    override fun read(): String = "Android: " + Build.MODEL
 }

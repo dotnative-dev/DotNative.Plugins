@@ -1,5 +1,21 @@
 # Runtime verification
 
+## Typed plugin template
+
+On macOS 27.2.1 ARM64 with .NET 10.0.405, build the local preview.19 feed
+and follow [Create a typed native plugin](standalone-plugins.md#create-a-typed-native-plugin).
+The checks used Acme.Sample and the local DotNative.Cli 0.1.0-rc.7 manifest.
+
+```sh
+python3 tests/native/test-standalone-packaging.py
+python3 tests/native/test-plugin-scaffold.py --template
+```
+
+- An isolated project generated bindings for all five platforms. Missing output failed the build, a modified Kotlin file failed `--check`, and changing the contract version without regeneration produced DNCH100.
+- The macOS console ran the Swift implementation via both a project reference and a packed NuGet. The package contained the bindings and lock with no DotNative UI or CLI dependency. The DotNative rc.7 project path passed compilation only.
+- From the generated directory, build `dotnet build example-maui/MauiDemo.csproj -f net10.0-ios` or use `-f net10.0-android`. Launch the app and inspect `PLUGIN_RESULT`. The iPhone 17 Pro simulator returned iOS 26.5. The Android API 36 ARM64 emulator returned `sdk_gphone16k_arm64` after a full APK install with `adb install --no-incremental`.
+- Linux C++ passed a syntax check with Apple Clang on macOS. Linux and Windows execution, physical devices, Mac Catalyst, Avalonia and Uno were not exercised for this template.
+
 ## Shared catalog migration
 
 Local builds on macOS 27.2.1 ARM64 with .NET SDK 10.0.405, JDK 17 and SDK packages 0.1.0-preview.19. These results apply to the source change. The packages have not been published. Use the [catalog commands](plugins.md#verify-all-packages) with an empty NuGet cache. Put the resulting plugin packages beside the SDK packages in the sample feed before running the host samples.
