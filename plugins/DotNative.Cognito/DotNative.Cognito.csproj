@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Version>0.1.0-preview.3</Version>
+    <Version>0.1.0-preview.20</Version>
     <Authors>DotNative</Authors>
     <Description>Cognito hosted UI sign-in for DotNative. The package owns PKCE and the token exchange; native code opens the browser session.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -12,17 +12,9 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <DotNativePluginEntry>CognitoPlugin</DotNativePluginEntry>
   </PropertyGroup>
+  <Import Project="../SharedPlugin.props" />
   <ItemGroup>
     <PackageReference Include="AWSSDK.CognitoIdentity" Version="4.0.2.18" />
-    <ProjectReference
-      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
-      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
-    <PackageReference
-      Include="DotNative"
-      Version="0.1.0-rc.7"
-      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="LICENSE" Pack="true" PackagePath="LICENSE" />
     <None Include="ORIGIN.md" Pack="true" PackagePath="ORIGIN.md" />
@@ -35,7 +27,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DotNative.Cognito.Tests" />
   </ItemGroup>
-  <!-- The rc.7 package includes the generator. Explicit source builds import it here. -->
   <Import
     Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
     Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"

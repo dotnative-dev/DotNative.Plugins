@@ -1,5 +1,7 @@
 # DotNative.Connectivity
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Reports active desktop network interfaces and emits state snapshots when the OS reports an address or availability change.
 
 ```csharp
@@ -11,7 +13,7 @@ await foreach (var update in connectivity.WatchAsync(cancellationToken)) { /* up
 
 The API reports interface presence, kind, name, and link speed. `HasNetworkInterface` does not promise public Internet, DNS, or backend reachability. A short burst of OS events may be coalesced to the latest snapshot. Disposing the async enumerator unregisters both event handlers. Android/iOS target APIs have the same shape but are not implemented by this package yet.
 
-Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`. Snapshots, the initial watch event, and cancellation cleanup were exercised on macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container). Delivery after an actual network-change event remains unverified on all platforms.
+Build locally: `dotnet build -c Release`. Snapshots, the initial watch event, and cancellation cleanup were exercised on macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container). Delivery after an actual network-change event remains unverified on all platforms.
 
 ## Service access
 

@@ -146,7 +146,7 @@ class FirebasePlugin(private val activity: Activity) : FirebaseBridge {
         notificationResults[code] = result
         result.onCancel { notificationResults.remove(code) }
         try {
-            activity.requestPermissions(arrayOf(permission), code)
+            NativeChannels.requestPermissions(activity, code, arrayOf(permission))
         } catch (error: Exception) {
             notificationResults.remove(code)
             result.failure(NativeChannelException("permission_unavailable", error.message ?: "Could not request permission"))
@@ -169,4 +169,10 @@ class FirebasePlugin(private val activity: Activity) : FirebaseBridge {
         }
         result.success(FirebaseRemoteConfig.getInstance().getString(key))
     }
+}
+
+// Older DotNative hosts deliver results via Activity. In the shared SDK the
+// NativeChannels member takes precedence and routes through its result fragment.
+private fun NativeChannels.requestPermissions(activity: Activity, code: Int, names: Array<String>) {
+    activity.requestPermissions(names, code)
 }

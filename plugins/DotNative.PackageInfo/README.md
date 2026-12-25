@@ -1,5 +1,7 @@
 # DotNative.PackageInfo
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Reads version and display metadata embedded in the running .NET app. This is a
 managed DotNative plugin and works on the current .NET runtime target. It does
 not query the Android PackageManager or Apple bundle at runtime.

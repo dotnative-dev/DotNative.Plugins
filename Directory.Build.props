@@ -1,1 +1,10 @@
-<Project><PropertyGroup><RepositoryUrl>https://github.com/dotnative-dev/DotNative.Plugins</RepositoryUrl><RepositoryType>git</RepositoryType><Authors>DotNative contributors</Authors><PackageLicenseExpression>MIT</PackageLicenseExpression></PropertyGroup></Project>
+<Project>
+  <PropertyGroup>
+    <RepositoryUrl>https://github.com/dotnative-dev/DotNative.Plugins</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Authors>DotNative contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- A global PackageVersion also changes the versions NuGet infers for project references. -->
+    <PackageVersion Condition="'$(CatalogPackProject)' == '$(MSBuildProjectName)' and '$(CatalogPackVersion)' != ''">$(CatalogPackVersion)</PackageVersion>
+  </PropertyGroup>
+</Project>

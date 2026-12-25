@@ -38,7 +38,9 @@ public sealed record DatePickerOptions
     public string FontFamily { get; init; } = "sans-serif";
     public string TitleFontFamily { get; init; } = "sans-serif";
     public string ActionFontFamily { get; init; } = "sans-serif";
+#if !SHARED_PLUGIN_SDK
     public EdgeInsets SafeArea { get; init; }
+#endif
     public float FontSize { get; init; } = 16;
     public uint ItemColor { get; init; } = 0xff000000;
     public float TitleFontSize { get; init; } = 24;
@@ -49,8 +51,10 @@ public sealed record DatePickerOptions
 }
 
 internal sealed class WheelDatePickerService(
+#if !SHARED_PLUGIN_SDK
     IOverlayPresenter overlays,
     IUiDispatcher dispatcher,
+#endif
     IPlatformChannels channels,
     PresentationTarget target,
     DatePickerOptions defaults
@@ -84,13 +88,18 @@ internal sealed class WheelDatePickerService(
                     "Font sizes must be positive and finite.",
                     nameof(options)
                 );
+#if !SHARED_PLUGIN_SDK
         return overlays.ShowAsync<DateOnly?>(
             close => new WheelDateDialog(value, close, dispatcher),
             cancellationToken
         );
+#else
+        throw new PlatformNotSupportedException("The shared SDK supports the automatic native picker on iOS and Android.");
+#endif
     }
 }
 
+#if !SHARED_PLUGIN_SDK
 /// <summary>Shows a date picker on the supplied application host without plugin registration.</summary>
 public static class WheelDatePicker
 {
@@ -111,6 +120,7 @@ public static class WheelDatePicker
         ).ShowAsync(options, cancellationToken);
 }
 
+#endif
 public static class WheelDatePickerServices
 {
     public static IServiceCollection AddWheelDatePicker(
@@ -119,8 +129,10 @@ public static class WheelDatePickerServices
     )
     {
         services.TryAddSingleton<IWheelDatePicker>(p => new WheelDatePickerService(
+#if !SHARED_PLUGIN_SDK
             p.GetRequiredService<IOverlayPresenter>(),
             p.GetRequiredService<IUiDispatcher>(),
+#endif
             p.GetRequiredService<IPlatformChannels>(),
             p.GetRequiredService<PresentationTarget>(),
             options ?? new()

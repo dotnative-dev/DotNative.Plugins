@@ -16,6 +16,9 @@ internal static class AutomaticPluginChecks
             throw new Exception("Registration is not idempotent");
         if (ReferenceEquals(previous, channels))
             throw new Exception("Recreated view reused a stopped host");
+#if VERIFY_CATALOG
+        await CatalogChecks.RunAsync();
+#endif
 #if MIGRATED_PLUGINS
         await MigratedPluginChecks.RunAsync();
 #endif

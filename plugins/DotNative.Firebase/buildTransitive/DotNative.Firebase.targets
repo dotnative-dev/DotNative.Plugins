@@ -1,5 +1,5 @@
 <Project>
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-bionic-arm64' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64'">
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android' or '$(RuntimeIdentifier)' == 'linux-bionic-arm64' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64'">
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Android/*.kt" />
     <DotNativeAndroidGradle Include="$(MSBuildThisFileDirectory)../Platform/Android/dependencies.gradle" />
     <DotNativePluginEntry Include="FirebasePlugin" />
@@ -30,7 +30,7 @@
   </ItemGroup>
   <Target
     Name="FetchDotNativeFirebaseAppleSdk"
-    BeforeTargets="StageDotNativeLinkInputs"
+    BeforeTargets="StageDotNativeLinkInputs;BuildStandaloneNativePlugins"
     Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or '$(RuntimeIdentifier)' == 'osx-arm64'"
   >
     <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../Platform/iOS/fetch.sh&quot; &quot;$(RuntimeIdentifier)&quot;" />

@@ -48,5 +48,15 @@ with tempfile.TemporaryDirectory() as work:
     temp = Path(work)
     env = dict(os.environ, NUGET_PACKAGES=str(temp / "cache"), DOTNET_CLI_HOME=str(temp),
                NUGET_HTTP_CACHE_PATH=str(temp / "http"), DOTNET_NOLOGO="1")
+    # An override on ImagePicker must not also invent an unpublished FilePicker version.
+    override = "1.2.3-catalogtest"
+    subprocess.run([sys.executable, str(root / "scripts/pack-plugin.py"), "DotNative.ImagePicker",
+                    "--sdk-feed", str(sdk), "--version", override, "--output", str(temp)],
+                   env=env, check=True)
+    with zipfile.ZipFile(temp / f"DotNative.ImagePicker.{override}.nupkg") as archive:
+        spec = ET.fromstring(archive.read("DotNative.ImagePicker.nuspec"))
+        dependency = spec.find(".//{*}dependency[@id='DotNative.FilePicker']")
+        if dependency is None or dependency.get("version") != packages["dotnative.filepicker"][0]:
+            raise ValueError("ImagePicker version override changed the FilePicker dependency")
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(build, packages))

@@ -1,5 +1,9 @@
 # DotNative.WheelTimePicker
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Shared hosts support the automatic native picker on Android and iOS. The custom wheel, safe-area styling and desktop overlay require the DotNative renderer. Other configurations report PlatformNotSupportedException.
+
 Time selection with the same split as the date wheel. iOS uses `UIDatePicker` in
 wheel time mode. Android uses native `NumberPicker` wheels. macOS, Windows and
 Linux draw DotNative's shared `WheelPicker` through `IOverlayPresenter`.
@@ -43,6 +47,4 @@ The native channel `dotnative.wheeltimepicker` is declared in
 `WheelTimePickerContract.cs`. `Platform/iOS/DotNative.WheelTimePicker.Contracts.g.swift`,
 `Platform/Android/DotNative.WheelTimePicker.Contracts.g.kt` and `dotnative/contracts.lock` come from
 `dotnative plugin generate` and are committed. The wire protocol is unchanged, so
-older natives and newer C# (and the reverse) keep working. The generator ships in
-the `DotNative` NuGet package after `0.1.0-preview.10`; until then build against a
-DotNative source checkout (`DotNativeSourceRoot`).
+older natives and newer C# retain the same protocol.

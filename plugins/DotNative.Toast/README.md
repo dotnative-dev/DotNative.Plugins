@@ -1,5 +1,9 @@
 # DotNative.Toast
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Shared hosts use the native popup. Only the DotNative build provides the overlay fallback.
+
 Shows a short native message over the current window.
 
 ```csharp
@@ -20,7 +24,7 @@ two seconds. On iOS, macOS, Windows and Linux a tap dismisses it sooner.
 
 Windows and Linux use the same `dotnative.toast` channel as the other
 platforms. Only one toast is on screen: a new `ShowAsync` replaces the current
-one. If a host has no native Toast plugin registered (the call answers
+one. If a DotNative host has no native Toast plugin registered (the call answers
 `missing_plugin`), Windows and Linux fall back to a `ToastBanner` drawn through
 `IOverlayPresenter`, a DotNative component above the application tree.
 
@@ -30,9 +34,7 @@ The channel `dotnative.toast` (v1) is declared in `ToastContract.cs`. The native
 `DotNative.Toast.Contracts.g.*` files and `dotnative/contracts.lock` are generated from it with
 `dotnative plugin generate`; do not edit them. The wire format (method `show`,
 argument `{message}`) is unchanged, so earlier natives and managed code keep
-working. Building the contract needs the DotNative generator: set
-`DotNativeSourceRoot` to a DotNative checkout. The `PackageReference` fallback
-gains the generator with the next DotNative release.
+working.
 
 ## Service access
 

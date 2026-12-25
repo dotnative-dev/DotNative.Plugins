@@ -4,22 +4,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Version>0.1.0-preview.2</Version>
+    <Version>0.1.0-preview.20</Version>
     <Description>In App Web View services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DotNativePluginEntry>InAppWebViewPlugin</DotNativePluginEntry>
   </PropertyGroup>
+  <Import Project="../SharedPlugin.props" />
   <ItemGroup>
-    <ProjectReference
-      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
-      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
-    <PackageReference
-      Include="DotNative"
-      Version="0.1.0-rc.7"
-      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
     <None Remove="Platform/**/*;buildTransitive/**/*" />
     <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
     <None Remove="README.md" />

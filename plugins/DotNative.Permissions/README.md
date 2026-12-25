@@ -1,5 +1,7 @@
 # DotNative.Permissions
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Checks and requests four runtime permissions on Android and iOS.
 
 ```csharp
@@ -52,13 +54,7 @@ This version targets .NET 10 only. Use the .NET 10 SDK and C# 14.
 When upgrading from .NET 9, replace the service method call with the
 extension property shown above. Run `dotnet pack -c Release` to verify the build.
 
-## Migrating from the standalone SDK
-
-This branch targets DotNative hosts. Replace `PluginHost.Register()` and
-static `Permissions` calls with `builder.Services.AddPermissions()` and
-`services.Permissions`. Register an `IPermissions` implementation in DI before
-calling `AddPermissions()` to supply your own service. Standalone SDK adapters
-are unsupported on this branch.
+Register a custom IPermissions service before AddPermissions() to override the default. For static calls use PluginImplementations.Register<IPermissions>().
 
 Use `await permissions.CheckAsync(PermissionKind.Camera, cancellationToken)`
 to inspect status without opening a prompt. Only request access in response
@@ -89,16 +85,3 @@ using DotNative.Plugins;
 ```
 
 Automatic integration requires DotNative and its CLI 0.1.0-rc.6 or later. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory to see the planned changes. Older CLI versions require manual platform setup. Build declarations do not request runtime consent.
-
-## Framework package
-
-This version requires DotNative 0.1.0-rc.6 or later. Add it in the app directory:
-
-```sh
-dotnative plugin add DotNative.Permissions@0.1.0-preview.19
-```
-
-To build the package from source, run `dotnet pack DotNative.Permissions.csproj -c Release -o ../feed`
-and register that folder as a NuGet source.
-This package uses the DotNative framework's service types. Do not add
-`DotNative.Plugins.Core` from the standalone SDK to the same app.

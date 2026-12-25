@@ -1,5 +1,51 @@
 # Runtime verification
 
+## Typed plugin template
+
+On macOS 27.2.1 ARM64 with .NET 10.0.405, build the local preview.19 feed
+and follow [Create a typed native plugin](standalone-plugins.md#create-a-typed-native-plugin).
+The checks used Acme.Sample and the local DotNative.Cli 0.1.0-rc.7 manifest.
+
+```sh
+python3 tests/native/test-standalone-packaging.py
+python3 tests/native/test-plugin-scaffold.py --template
+```
+
+- An isolated project generated bindings for all five platforms. Missing output failed the build, a modified Kotlin file failed `--check`, and changing the contract version without regeneration produced DNCH100.
+- The macOS console ran the Swift implementation via both a project reference and a packed NuGet. The package contained the bindings and lock with no DotNative UI or CLI dependency. The DotNative rc.7 project path passed compilation only.
+- From the generated directory, build `dotnet build example-maui/MauiDemo.csproj -f net10.0-ios` or use `-f net10.0-android`. Launch the app and inspect `PLUGIN_RESULT`. The iPhone 17 Pro simulator returned iOS 26.5. The Android API 36 ARM64 emulator returned `sdk_gphone16k_arm64` after a full APK install with `adb install --no-incremental`.
+- Linux C++ passed a syntax check with Apple Clang on macOS. Linux and Windows execution, physical devices, Mac Catalyst, Avalonia and Uno were not exercised for this template.
+
+## Shared catalog migration
+
+Local builds on macOS 27.2.1 ARM64 with .NET SDK 10.0.405, JDK 17 and SDK packages 0.1.0-preview.19. These results apply to the source change. The packages have not been published. Use the [catalog commands](plugins.md#verify-all-packages) with an empty NuGet cache. Put the resulting plugin packages beside the SDK packages in the sample feed before running the host samples.
+
+| Check | Evidence and scope |
+| --- | --- |
+| Package catalog | 35 separate pack and restore checks, including restored SHA-256 comparisons. All 35 referenced together in a net10.0 build for each host. |
+| DotNative rc.7 | Two managed ApplicationSession starts with a test command sink, service resolution, SVG rasterization and temporary paths. No native renderer run. |
+| Avalonia and Uno | macOS ARM64 desktop apps ran the shared catalog probe and disposed the host on close. |
+| MAUI | Android 16 ARM64 emulator and iOS 26.5 ARM64 simulator ran the same probe. iOS emitted a deprecated UIApplication.windows warning. |
+| Shared probe | Verified DI channel identity, PNG output, pre-cancelled Camera, typed native preferences write/read/remove, worker-thread native probe and error handling. No camera capture or permission prompt. |
+| Regression checks | 17 managed test executables with UseFrameworkChannels=true, 18 plugin pack scripts, packaged override tests and the SDK packaging test passed. The generated template built against rc.7 and ran native Swift via ProjectReference and NuGet. |
+| SDK compatibility | .NET package validation against [preview.18](https://github.com/dotnative-dev/DotNative.Plugins/releases/tag/v0.1.0-preview.18) for Core, Native, Android, MAUI, Avalonia, Uno and Firebase.RemoteConfig. The Avalonia validation was repeated with a single MSBuild worker after a worker exited. |
+
+The typed Preferences read originally timed out in both desktop applications. The in-process connection now drains queued replies before a synchronous call waits. VerifyCatalog exercises this path, including the contract handshake and an asynchronous write.
+
+```sh
+python3 tests/native/test-standalone-packaging.py
+python3 tests/native/test-plugin-scaffold.py --template
+dotnet run --project tests/PluginOverrides -c Release
+dotnet run --project Samples/PluginHosts/Avalonia -c Release -p:VerifyCatalog=true -- --verify
+dotnet run --project Samples/PluginHosts/Uno -c Release -p:VerifyCatalog=true -- --verify
+dotnet build Samples/PluginHosts/Maui -c Release -f net10.0-ios -p:PluginSamplePlatform=net10.0-ios -p:RuntimeIdentifier=iossimulator-arm64 -p:VerifyCatalog=true
+dotnet build Samples/PluginHosts/Maui -c Release -f net10.0-android -p:PluginSamplePlatform=net10.0-android -p:RuntimeIdentifier=android-arm64 -p:VerifyCatalog=true
+```
+
+Run the resulting app with scripts/verify-ios.py or scripts/verify-android.py on the chosen simulator or emulator. Use the app ID `com.dotnative.plugins.mauiprobe`. Confirm both `PASS shared DI, SVG, cancellation and typed native preferences` and the final MAUI success marker. For API checks download the released packages, then run `dotnet pack <project> -m:1 -c Release -p:EnablePackageValidation=true -p:PackageValidationBaselinePath=<released-nupkg>` for each SDK library.
+
+Windows, Linux, Mac Catalyst, x64, physical devices, all third-party integrations and the complete plugin-by-platform matrix remain unverified here. A passing catalog build does not establish runtime support for every service. The historical results below refer to older packages.
+
 ## Local preview.18 candidate — migration in progress
 
 These results use locally packed NuGet packages, not a published GitHub release.

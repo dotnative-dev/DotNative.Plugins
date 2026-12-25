@@ -9,7 +9,7 @@
     <RestoreAdditionalProjectSources>$(MSBuildThisFileDirectory)../../artifacts/standalone-plugins/packages</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DotNative.Permissions" Version="0.1.0-preview.18" />
-    <PackageReference Include="DotNative.FilePicker" Version="0.1.0-preview.18" />
+    <PackageReference Include="DotNative.Permissions" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.FilePicker" Version="0.1.0-preview.20" />
   </ItemGroup>
 </Project>

@@ -23,24 +23,45 @@ PluginHost.Register(); // No arguments or DI container.
 var digest = await StandalonePlugins.Probe.HashAsync(bytes);
 ```
 
-The probe is a verification plugin that calls CryptoKit, Java MessageDigest, BCrypt, or OpenSSL. Real application plugins expose their own static C# facade.
+The probe is a verification plugin that calls CryptoKit, Java MessageDigest, BCrypt, or OpenSSL. For DI-based services, call `new ServiceCollection().AddPluginRuntime()` after registration and add the desired plugin services. See the [catalog and host examples](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md).
 
 MAUI uses a page's `Loaded` event, Avalonia uses an opened window or attached root view, and Uno uses the active window. Registration is idempotent for the active host. Adapters own native transport creation and teardown. Register again after replacing the owning window/root view. Background workers may call static plugin methods after registration. Registering multiple frameworks in one process is rejected rather than guessed.
 
-## Create a plugin without the DotNative CLI
+## Create a typed native plugin
 
-For the .NET 10 template, build the packages from this checkout. Use a fresh
-NuGet cache when testing local builds that share a version with an older preview.
+Use .NET 10. Build the preview.19 packages locally and configure the absolute
+path to `artifacts/standalone-plugins/packages` as a NuGet source alongside
+nuget.org for the new project. Use a fresh cache for same-version local builds.
 
 ```sh
 bash scripts/pack-standalone-plugins.sh
-dotnet new install ./artifacts/standalone-plugins/packages/DotNative.Plugins.Templates.0.1.0-preview.18.nupkg
-dotnet new dotnative-plugin -n Acme.NativeInfo
+dotnet new install ./artifacts/standalone-plugins/packages/DotNative.Plugins.Templates.0.1.0-preview.19.nupkg
+dotnet new dotnative-plugin -n Acme.NativeInfo -o Acme.NativeInfo
+cd Acme.NativeInfo
+dotnet tool restore
+dotnet tool run dotnative -- plugin generate --project .
+dotnet tool run dotnative -- plugin generate --project . --check
+dotnet pack -c Release
 ```
 
-The template contains the C# API, Kotlin/Swift/C++ implementations, native dependency declarations, NuGet build assets, and consumer examples. The template source lives in `templates/DotNative.Plugin`; it has no dependency on the DotNative CLI.
+Edit the versioned `[NativeChannel]` interface in `NativeContract.cs` and rerun
+generation. Implement the generated interfaces in Kotlin, Swift and C++. Commit
+the five platform bindings and `dotnative/contracts.lock` together. Run the
+`--check` command in CI to detect stale files. The compiler generates the C#
+client during build. The example exposes it through `NativeApi.ReadAsync()`
+and `INativeService`.
 
-Consumers can use a direct `ProjectReference` during development or the packed NuGet. The generated README explains both paths. IntelliSense is the normal C# API surface; native sources use their language tooling.
+The template pins DotNative.Cli rc.7 as a local authoring tool. Consumers of
+the shared package need neither the CLI nor the DotNative UI runtime. See
+the generated README for project references, host registration and the separate
+DotNative rc.7 build.
+
+### Channel names
+
+`NamedChannels.GetId("acme.location", 1)` requires a nonblank, well-formed
+Unicode name. An unpaired UTF-16 surrogate throws `ArgumentException` before
+lookup. If you construct names dynamically, avoid truncating inside a surrogate
+pair. Valid names retain their existing IDs on all hosts.
 
 ## Native dependencies
 
@@ -48,7 +69,7 @@ Consumers can use a direct `ProjectReference` during development or the packed N
 
 Android uses the .NET Android bridge to Kotlin; Apple and desktop use a small native ABI.
 
-### Application-owned implementations (local preview.18 candidate)
+### Application-owned implementations
 
 A plugin can expose an interface alongside its static API. Applications may supply
 an implementation for an unsupported platform without using a DI container:
@@ -95,7 +116,7 @@ Set `DOTNET` to a specific SDK executable when needed. Native consumers use only
 
 See [verification results](docs/verification.md) for the precise platform, architecture, runtime checks, and remaining gaps. Passing one architecture does not establish support for every architecture or every plugin.
 
-DotNative's UI-framework adapter lives in the DotNative host itself; this repository provides its shared plugin contracts. No private UI framework source or renderer is required by the other adapters.
+DotNative rc.7 owns its own channels. Use the plugin project reference with `-p:UseFrameworkChannels=true` and the DotNative application builder. The default packages use the shared SDK and are intended for MAUI, Avalonia and Uno.
 
 ## License
 

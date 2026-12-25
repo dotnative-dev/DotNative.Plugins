@@ -1,5 +1,9 @@
 # DotNative.GoogleMobileAds
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Embedded banner slots require the DotNative renderer. Shared hosts should use the separate native banner API. Run registered application initializers during startup.
+
 Shows AdMob ads through the Google Mobile Ads SDK.
 
 ```csharp
@@ -85,11 +89,11 @@ The banner platform views (`dotnative.ads.banner.N`) are not part of the contrac
 
 There is no desktop phase: the plugin has no Windows, Linux or macOS native sources (there is no desktop Google Mobile Ads SDK), so no desktop `DotNative.GoogleMobileAds.Contracts.g.*` is generated and those targets skip the SDK as before.
 
-Building needs a DotNative checkout that contains the contract generator (`DotNativeSourceRoot`, default `../dotNative`); the pinned NuGet fallback (`DotNative` 0.1.0-preview.10) does not ship the generator yet and cannot compile this plugin until the next DotNative release. After editing `AdsContracts.cs` run `dotnative plugin generate --project .` (use `--check` in CI); the build fails with `DNCH100` when the lock is stale.
+
 
 ### Host compatibility and validation
 
-This preview requires the DotNative host's `PlatformView`, native view registry and `IApplicationInitializer` APIs. They exist in the FaliNamIgrac source host used for validation. The older standalone DotNative 0.1.0-preview.10 NuGet package lacks these APIs: a package-only build with that host is unsupported. Consume this release through DotNative's tagged source dependency mechanism with a compatible host until the host NuGet is updated. The GitHub nupkg asset is not a NuGet.org publication.
+The embedded placement API uses DotNative platform views. Shared hosts support the separate native banner API. Run renderer-dependent tests with `-p:UseFrameworkChannels=true`.
 
 ```sh
 dotnet run --project tests -f net10.0 --artifacts-path /tmp/ads-tests

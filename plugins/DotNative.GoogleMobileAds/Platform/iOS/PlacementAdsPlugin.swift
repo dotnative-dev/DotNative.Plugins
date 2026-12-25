@@ -2,6 +2,7 @@ import GoogleMobileAds
 import UIKit
 import UserMessagingPlatform
 
+#if !DOTNATIVE_SHARED_SDK
 @_silgen_name("dotnative_register_platform_view")
 private func registerAdsView(
     _ name: UnsafePointer<CChar>, _ length: Int,
@@ -14,6 +15,7 @@ private func registerAdsView(
     )?,
     _ context: UnsafeMutableRawPointer?
 ) -> Int32
+#endif
 
 /// Completion of an operation that waits for the Google SDK. It resumes its continuation at
 /// most once: by the SDK callback, by `fail`, or by cancellation (`cancel`).
@@ -79,6 +81,7 @@ extension Pending: FailablePending {}
     private var backgroundObserver: NSObjectProtocol?
     static func register() { if instance == nil { instance = PlacementAdsPlugin() } }
     private init() {
+#if !DOTNATIVE_SHARED_SDK
         for slot in 0..<16 {
             let name = "dotnative.ads.banner.\(slot)"
             let status = name.withCString {
@@ -111,6 +114,7 @@ extension Pending: FailablePending {}
             }
             if status != 0 { registered = false }
         }
+#endif
         AdsPlacementsApiChannel.register(self)
         backgroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main

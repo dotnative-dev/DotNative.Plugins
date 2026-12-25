@@ -1,5 +1,7 @@
 # DotNative.Preferences
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Typed app-scoped preferences for Android, iOS, macOS, Windows and Linux. Mobile uses a typed native channel backed by SharedPreferences on Android and UserDefaults on iOS; desktop uses the same channel, implemented natively on macOS (UserDefaults), Windows and Linux (JSON file). Keys are isolated by application ID. These stores are for settings, not secrets.
 
 ```csharp
@@ -12,7 +14,7 @@ Supported values are `string`, `bool`, `int`, `long`, finite `double` and `strin
 
 Desktop storage is a versionable UTF-8 JSON file under the app's application-data directory. A cross-process exclusive lock and write-to-temp/rename prevent lost concurrent updates and partial files. The file has a 4 MiB limit. Preferences are ordinary data and **are not encrypted**; put credentials in SecureStorage. Rapid calls serialize for consistent read/modify/write behavior.
 
-Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`. macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container) passed typed roundtrip and concurrent access checks.
+Build locally: `dotnet build -c Release`. macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container) passed typed roundtrip and concurrent access checks.
 
 ## Direct use
 
@@ -55,9 +57,7 @@ Mixed old and new native/managed code (for example a hot-reload host with an old
 Typed protocol errors: `type_mismatch` (the key holds another type; surfaces as
 `InvalidDataException`), `invalid_arguments`, `invalid_value`, `preferences_failed`.
 
-Building against a local DotNative checkout wires the generator in through
-`DotNativeSourceRoot`. The `PackageReference DotNative` fallback (0.1.0-preview.10) does not
-contain the generator yet; build from source until the next DotNative release.
+
 
 ## Native desktop stores
 

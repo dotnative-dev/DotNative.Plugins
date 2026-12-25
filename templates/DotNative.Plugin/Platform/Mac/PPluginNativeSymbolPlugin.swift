@@ -1,8 +1,11 @@
-import AppKit
-@MainActor enum PPluginNativeSymbolPlugin {
+import Foundation
+
+@MainActor final class PPluginNativeSymbolPlugin: PPluginNativeSymbolInfo {
     static func register() {
-        NativeChannels.channel("dotnative.plugins.pluginchannel").handle("read") { _, reply in
-            reply.success(.string("macOS: " + ProcessInfo.processInfo.operatingSystemVersionString))
-        }
+        PPluginNativeSymbolInfoChannel.register(PPluginNativeSymbolPlugin())
+    }
+
+    func read() -> String {
+        "macOS: " + ProcessInfo.processInfo.operatingSystemVersionString
     }
 }

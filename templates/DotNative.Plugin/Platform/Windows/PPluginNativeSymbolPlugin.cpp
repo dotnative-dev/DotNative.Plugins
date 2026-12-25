@@ -1,7 +1,15 @@
-#include <DotNativePlugins.hpp>
+#include "PluginTemplate.Contracts.g.hpp"
 #include <windows.h>
+
+namespace {
+class SystemInfo final : public DotNative::Generated::PPluginNativeSymbolInfo {
+public:
+    std::string read() override {
+        return "Windows: pid=" + std::to_string(GetCurrentProcessId());
+    }
+};
+}
+
 void PPluginNativeSymbolPlugin(const dotnative::PluginRegistrar& registrar) {
-    registrar.Channel("dotnative.plugins.pluginchannel").Handle("read", [](const dotnative::Value&, std::shared_ptr<dotnative::Reply> reply) {
-        reply->Success("Windows: pid=" + std::to_string(GetCurrentProcessId()));
-    });
+    DotNative::Generated::RegisterPPluginNativeSymbolInfo(registrar, std::make_shared<SystemInfo>());
 }

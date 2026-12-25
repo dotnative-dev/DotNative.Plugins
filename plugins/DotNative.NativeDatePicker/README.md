@@ -1,5 +1,7 @@
 # DotNative.NativeDatePicker
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Operating-system calendar date controls: inline UIDatePicker on iOS, calendar
 DatePickerDialog on Android, NSDatePicker on macOS, GTK Calendar on Linux,
 and the Windows native date control with its drop-down calendar.
@@ -38,8 +40,7 @@ Windows and Linux require runtime verification on their own operating systems.
 
 ## Source development
 
-Set `DotNativeSourceRoot` in ignored `dotnative.local.props` to a DotNative checkout,
-or place this repository next to `dotNative`. Otherwise the package reference is used.
+Build the SDK packages from the repository root first.
 
 ```sh
 dotnet build DotNative.NativeDatePicker.csproj

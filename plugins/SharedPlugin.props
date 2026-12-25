@@ -1,0 +1,26 @@
+<Project>
+  <!-- DotNative before SDK adoption owns its own channel types. Use one runtime per build. -->
+  <PropertyGroup>
+    <UseFrameworkChannels Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')">true</UseFrameworkChannels>
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)../artifacts/standalone-plugins/packages</RestoreAdditionalProjectSources>
+    <SharedPluginSdkVersion>0.1.0-preview.19</SharedPluginSdkVersion>
+    <DefineConstants Condition="'$(UseFrameworkChannels)' != 'true'">$(DefineConstants);SHARED_PLUGIN_SDK</DefineConstants>
+    <IsPackable Condition="'$(UseFrameworkChannels)' == 'true'">false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseFrameworkChannels)' == 'true'">
+    <ProjectReference Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj" Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
+    <PackageReference Include="DotNative" Version="0.1.0-rc.7" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseFrameworkChannels)' != 'true'">
+    <PackageReference Include="DotNative.Plugins.Core" Version="$(SharedPluginSdkVersion)" />
+    <PackageReference Include="DotNative.Plugins.Build" Version="$(SharedPluginSdkVersion)" PrivateAssets="none" Condition="'$(DotNativePluginEntry)' != '' or Exists('buildTransitive')" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!-- Only the compiler component is consumed. No framework runtime or targets. -->
+    <PackageDownload Include="DotNative" Version="[0.1.0-rc.7]" Condition="Exists('dotnative/contracts.lock')" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/dotnative/contracts.lock" Condition="Exists('dotnative/contracts.lock')" />
+    <Analyzer Include="$(NuGetPackageRoot)/dotnative/0.1.0-rc.7/analyzers/dotnet/cs/DotNative.Contracts.Generator.dll" Condition="Exists('dotnative/contracts.lock')" />
+  </ItemGroup>
+  <Import Project="$(MSBuildProjectDirectory)/buildTransitive/$(MSBuildProjectName).targets"
+          Condition="'$(DotNativePluginExport)' == 'true' and Exists('$(MSBuildProjectDirectory)/buildTransitive/$(MSBuildProjectName).targets')" />
+  <Import Project="ExportPlugin.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
+</Project>

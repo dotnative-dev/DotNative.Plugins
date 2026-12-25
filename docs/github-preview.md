@@ -43,7 +43,7 @@ dotnet new install ./artifacts/standalone-plugins/packages/DotNative.Plugins.Tem
 dotnet new dotnative-plugin -n Acme.NativeInfo
 ```
 
-Configure the downloaded folder as a NuGet source for the generated project, alongside nuget.org. No DotNative CLI is needed. A plain `dotnet add package` without that source will not find these packages on nuget.org.
+Configure the downloaded folder as a NuGet source for the generated project, alongside nuget.org. Preview.17 needs no DotNative CLI. The [preview.19 template](standalone-plugins.md#create-a-typed-native-plugin) uses a pinned local tool to generate bindings. A plain `dotnet add package` without that source will not find these packages on nuget.org.
 
 The GitHub `Verify GitHub preview consumers` workflow runs actual Avalonia and Uno applications under Xvfb on Linux x64 using downloaded release packages and isolated caches. A workflow being present is not proof it passed: consult the linked Actions result and the separate verification evidence.
 

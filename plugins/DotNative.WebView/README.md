@@ -1,5 +1,7 @@
 # DotNative.WebView
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Native in-app browser surfaces for DotNative on Android, iOS and macOS.
 
 ```csharp
@@ -50,10 +52,7 @@ platform system WebView engines. See [source origin](ORIGIN.md).
 
 ## Build
 
-The project targets .NET 10 and packages as `DotNative.WebView`. For a local
-checkout beside `dotNative`, it references the framework source. A standalone
-checkout uses the published `DotNative` NuGet package. Native source is compiled
-and linked by DotNative's plugin build pipeline.
+The project targets .NET 10. The SDK compiles and links the selected platform sources.
 
 ## Service access
 

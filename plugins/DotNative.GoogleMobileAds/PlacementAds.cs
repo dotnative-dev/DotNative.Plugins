@@ -34,7 +34,9 @@ public interface IPlacementMobileAds
 
 public interface IBannerAd : IAsyncDisposable
 {
+#if !SHARED_PLUGIN_SDK
     Element View { get; }
+#endif
 }
 
 public interface IAppOpenAd : IAsyncDisposable
@@ -125,6 +127,7 @@ public sealed class PlacementMobileAds : IPlacementMobileAds, IAdConsent
         return await api.PrivacyOptionsAsync(cancellationToken);
     }
 
+#if !SHARED_PLUGIN_SDK
     public async Task<IBannerAd> LoadBannerAsync(
         string adUnitId,
         CancellationToken cancellationToken = default
@@ -158,6 +161,14 @@ public sealed class PlacementMobileAds : IPlacementMobileAds, IAdConsent
         return banner;
     }
 
+#else
+    public Task<IBannerAd> LoadBannerAsync(string adUnitId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        throw new PlatformNotSupportedException("Embedded banner views require the DotNative renderer. Use the native banner service.");
+    }
+
+#endif
     public async Task<IAppOpenAd> LoadAppOpenAdAsync(
         string adUnitId,
         CancellationToken cancellationToken = default
@@ -204,6 +215,7 @@ public sealed class PlacementMobileAds : IPlacementMobileAds, IAdConsent
         }
     }
 
+#if !SHARED_PLUGIN_SDK
     private sealed class Banner(IAdsPlacementsApi api, string id, int slot)
         : Lease(api, id),
             IBannerAd
@@ -218,6 +230,7 @@ public sealed class PlacementMobileAds : IPlacementMobileAds, IAdConsent
         }
     }
 
+#endif
     private sealed class AppOpen(IAdsPlacementsApi api, string id) : Lease(api, id), IAppOpenAd
     {
         private int shown;

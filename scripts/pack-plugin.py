@@ -18,13 +18,17 @@ REPOSITORY = "https://github.com/dotnative-dev/DotNative.Plugins"
 def projects():
     result = {}
     for directory in sorted((ROOT / "plugins").glob("DotNative.*")):
-        for pattern in ("*.csproj", "Standalone/*.csproj", f"src/{directory.name}/*.csproj"):
+        for pattern in ("*.csproj", f"src/{directory.name}/*.csproj"):
             for project in directory.glob(pattern):
                 xml = ET.parse(project)
                 package = xml.findtext(".//PackageId") or project.stem
                 if package.lower() in result:
                     raise ValueError(f"Duplicate NuGet package ID: {package}")
-                standalone = xml.find(".//PackageReference[@Include='DotNative.Plugins.Core']") is not None
+                standalone = xml.find(".//Import[@Project='../SharedPlugin.props']") is not None
+                if not standalone and package not in {"DotNative.Hive", "DotNative.Localization"}:
+                    raise ValueError(f"{project} must import ../SharedPlugin.props")
+                if xml.find(".//PackageReference[@Include='DotNative']") is not None:
+                    raise ValueError(f"Framework references belong only in SharedPlugin.props: {project}")
                 result[package.lower()] = (package, project, standalone)
     return result
 
@@ -54,7 +58,9 @@ def verify(path, package, project, standalone):
         if missing:
             raise ValueError(f"{package} missing {sorted(missing)}")
         dependencies = {d.get("id") for d in metadata.findall(".//{*}dependency")}
-        if standalone != ("DotNative.Plugins.Core" in dependencies) or (standalone and "DotNative" in dependencies):
+        if (project.parent / "Platform").is_dir() and "DotNative.Plugins.Build" not in dependencies:
+            raise ValueError(f"Missing native build integration in {package}")
+        if "DotNative" in dependencies or standalone != ("DotNative.Plugins.Core" in dependencies):
             raise ValueError(f"Unexpected channel dependencies in {package}")
 
 
@@ -69,7 +75,7 @@ def main():
     entries = projects()
     if args.list:
         for package, project, standalone in entries.values():
-            print(package, project.relative_to(ROOT), "standalone" if standalone else "")
+            print(package, project.relative_to(ROOT), "shared" if standalone else "portable")
         return
     if not args.package or args.package.lower() not in entries:
         parser.error("Choose one package ID from --list")
@@ -77,7 +83,7 @@ def main():
         parser.error("Use a three-part version with an optional prerelease suffix")
     package, project, standalone = entries[args.package.lower()]
     with tempfile.TemporaryDirectory() as temp:
-        options = ["-p:DotNativeSourceRoot="]
+        options = ["-p:DotNativeSourceRoot=", "-p:UseFrameworkChannels=false"]
         if standalone:
             feed = args.sdk_feed.resolve() if args.sdk_feed else Path(temp, "sdk")
             if not args.sdk_feed:
@@ -85,7 +91,7 @@ def main():
                     pack(ROOT / dependency, feed)
             options.append(f"-p:RestoreAdditionalProjectSources={feed}")
         if args.version:
-            options.append(f"-p:PackageVersion={args.version}")
+            options.extend([f"-p:CatalogPackProject={project.stem}", f"-p:CatalogPackVersion={args.version}"])
         pack(project, Path(temp), *options)
         artifact, = Path(temp).glob("*.nupkg")
         verify(artifact, package, project, standalone)

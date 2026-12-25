@@ -13,11 +13,11 @@ parser.add_argument("--android-apk", type=Path)
 parser.add_argument("--apple-library", type=Path)
 args = parser.parse_args()
 packages = args.packages
-version = "0.1.0-preview.18"
+version = "0.1.0-preview.19"
 
 
 def archive(name):
-    package_version = "0.1.0-preview.18" if name == "DotNative.Plugins.Build" else version
+    package_version = "0.1.0-preview.19" if name == "DotNative.Plugins.Build" else version
     return ZipFile(packages / f"{name}.{package_version}.nupkg")
 
 
@@ -76,8 +76,11 @@ with archive("DotNative.Plugins.Templates") as package:
     files = package.namelist()
     assert "content/DotNative.Plugin/.template.config/template.json" in files
     assert "content/DotNative.Plugin/example-maui/App.cs" in files
+    assert "content/DotNative.Plugin/NativeContract.cs" in files
+    assert "content/DotNative.Plugin/.config/dotnet-tools.json" in files
+    assert not any(name.endswith("contracts.lock") or ".Contracts.g." in name for name in files)
     assert not any("DotNative.Cli" in name or name.endswith((".rs", "Cargo.toml", "dotnative.local.props")) for name in files)
-print("PASS dotnet-new template package: native sources, examples, no CLI or Rust dependency")
+print("PASS dotnet-new template package: typed contract, tool manifest, native sources and examples")
 
 for adapter in ("Maui", "Avalonia", "Uno"):
     with archive("DotNative.Plugins." + adapter) as package:

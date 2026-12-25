@@ -1,5 +1,7 @@
 # DotNative.DeviceInfo
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 An optional NuGet plugin with its own C# project and Objective-C implementation.
 Reference it from a DotNative.App project, then read
 `DotNative.Plugins.DeviceInfo.IosMajorVersion`. No Xcode edits or copied native

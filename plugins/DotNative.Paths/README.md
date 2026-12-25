@@ -1,5 +1,7 @@
 # DotNative.Paths
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 App-scoped desktop paths for macOS, Windows and Linux. Android and iOS have the same public package/API shape, but this package currently throws `PlatformNotSupportedException` there; mobile app sandbox APIs are not wired yet.
 
 ```csharp
@@ -12,7 +14,7 @@ var database = Path.Combine(paths.Get(PathKind.ApplicationData), "app.sqlite");
 
 The application ID permits ASCII letters, numbers, dot, dash and underscore, and is kept inside the OS-provided base folder. This service creates ordinary directories; do not use it to store secrets. On a remote preview, the managed host's OS can differ from the renderer, so the constructor rejects platform mismatches.
 
-Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative` when this repository is adjacent to the DotNative checkout. No manual RID or platform source selection is needed. macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container) runtime paths are tested.
+Build locally: `dotnet build -c Release`. No manual RID or platform source selection is needed. macOS, Windows 11 ARM64, and Linux ARM64 (Debian 12 container) runtime paths are tested.
 
 ## Service access
 

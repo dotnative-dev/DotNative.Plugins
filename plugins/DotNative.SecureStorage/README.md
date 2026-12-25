@@ -1,5 +1,9 @@
 # DotNative.SecureStorage
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+The base package replaces the legacy .Standalone project. Select one implementation per application.
+
 Secure storage for Android, iOS, macOS, Windows and Linux through one C# API.
 
 | Platform | Backend |
@@ -33,17 +37,14 @@ Linux needs `libsecret-1` and a running Secret Service such as GNOME Keyring or 
 
 The API provides CRUD operations, nullable write/delete semantics and read-all enumeration. This package does not migrate records from other libraries, and its native formats are not compatible with other storage libraries. App identifier and service configuration must match between app instances that share these values.
 
-Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`. macOS Keychain, Windows Credential Manager, and Linux Secret Service (GNOME Keyring on Debian 12 ARM64) passed CRUD, enumeration, deletion, and separate-process persistence checks. Linux requires an unlocked Secret Service and never falls back to plaintext.
+Build locally: `dotnet build -c Release`. macOS Keychain, Windows Credential Manager, and Linux Secret Service (GNOME Keyring on Debian 12 ARM64) passed CRUD, enumeration, deletion, and separate-process persistence checks. Linux requires an unlocked Secret Service and never falls back to plaintext.
 
 ## Typed channel contract
 
 The mobile channel (`dotnative.secure-storage`, version 1) is declared in `SecureStorageContract.cs`
 and the native protocol, codecs and registration in `Platform/*/DotNative.SecureStorage.Contracts.g.*` are generated with
 `dotnative plugin generate` (check with `--check`; the lock is `dotnative/contracts.lock`). The wire
-method names and argument shapes are those of the original untyped protocol. Building the contract
-needs a DotNative checkout that contains the generator (`-p:DotNativeSourceRoot=...`); the
-`PackageReference` fallback gains it with the next DotNative release. Wire tests:
-`dotnet run --project tests/DotNative.SecureStorage.Tests -p:DotNativeSourceRoot=../dotNative`.
+method names and argument shapes match the original protocol. Run the wire tests with `dotnet run --project tests/DotNative.SecureStorage.Tests`.
 
 ## Native desktop plugin
 
@@ -160,30 +161,3 @@ preview. Calls without a current context or after shutdown fail explicitly; no g
 last-created application is used. Independent threads should receive an explicit service.
 Do not retain it beyond its application session. Static calls use the default namespace
 and do not resolve custom DI registrations. Constructor injection remains available.
-
-This API requires DotNative 0.1.0-rc.6 or later.
-
-## .NET 10 host selection
-
-The root project builds the framework package. The historical GitHub release
-`DotNative.SecureStorage@0.1.0-preview.18` used the standalone SDK. The
-`Standalone/` project now packs as `DotNative.SecureStorage.Standalone`.
-Its namespace and assembly name remain unchanged. Select one host per app.
-See [standalone host examples](Standalone/README.md).
-
-For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack Standalone/DotNative.SecureStorage.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
-
-## Framework package
-
-This version requires DotNative 0.1.0-rc.6 or later. Add it in the app directory:
-
-```sh
-dotnative plugin add DotNative.SecureStorage@0.1.0-preview.19
-```
-
-To build the package from source, run `dotnet pack DotNative.SecureStorage.csproj -c Release -o ../feed`
-and register that folder as a NuGet source.
-This package uses the DotNative framework's service types. Do not add
-`DotNative.Plugins.Core` from the standalone SDK to the same app.
-
-Run `DOTNATIVE_STANDALONE_FEED=/absolute/path/to/feed bash tests/pack.sh` to check both host packages and the standalone build import.

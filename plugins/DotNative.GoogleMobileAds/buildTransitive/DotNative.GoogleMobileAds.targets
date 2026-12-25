@@ -1,6 +1,10 @@
 <Project>
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-bionic-arm64' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64'">
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android' or '$(RuntimeIdentifier)' == 'linux-bionic-arm64' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64'">
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Android/*.kt" />
+    <DotNativeNativeSource Remove="$(MSBuildThisFileDirectory)../Platform/Android/FrameworkBannerViews.kt"
+                           Condition="'$(UseFrameworkChannels)' != 'true' and '$(DotNativeSourceRoot)' == ''" />
+    <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/SharedAndroid/SharedBannerViews.kt"
+                           Condition="'$(UseFrameworkChannels)' != 'true' and '$(DotNativeSourceRoot)' == ''" />
     <DotNativeAndroidGradle Include="$(MSBuildThisFileDirectory)../Platform/Android/dependencies.gradle" />
     <DotNativePluginEntry Include="MobileAdsPlugin" />
   </ItemGroup>
@@ -32,7 +36,7 @@
   </ItemGroup>
   <Target
     Name="FetchDotNativeMobileAdsAppleSdk"
-    BeforeTargets="StageDotNativeLinkInputs"
+    BeforeTargets="StageDotNativeLinkInputs;BuildStandaloneNativePlugins"
     Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64'"
   >
     <Exec Command="bash &quot;$(MSBuildThisFileDirectory)../Platform/iOS/fetch.sh&quot; &quot;$(RuntimeIdentifier)&quot;" />

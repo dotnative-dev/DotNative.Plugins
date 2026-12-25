@@ -21,6 +21,12 @@ try
         (string)PluginCodec.Decode(PluginCodec.Encode("round trip"))! == "round trip",
         "Codec round trip"
     );
+    Reject<ArgumentException>(() => NamedChannels.GetId("x\uD800"));
+    Reject<ArgumentException>(() => NamedChannels.GetId("x\uDC00"));
+    Check(
+        NamedChannels.GetId("x\uFFFD") != NamedChannels.GetId("x\U0001F680"),
+        "Valid Unicode channel names must remain distinct"
+    );
     EventChannelTests.Run();
     var dispatcher = new TestDispatcher();
     var library = Path.Combine(AppContext.BaseDirectory, "libdotnative_plugins_host.dylib");

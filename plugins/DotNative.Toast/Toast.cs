@@ -36,14 +36,15 @@ public static class ToastServices
 // ─────────────────────────────────────────────────────────────
 
 internal sealed class ToastService(
+#if !SHARED_PLUGIN_SDK
     IToastApi api,
     PresentationTarget target,
     IOverlayPresenter overlays
+#else
+    IToastApi api
+#endif
 ) : IToast
 {
-    private bool IsDesktop =>
-        target.Platform is NativePlatform.Windows or NativePlatform.Linux;
-
     public Task ShowAsync(
         string message,
         CancellationToken cancellationToken = default)
@@ -53,11 +54,14 @@ internal sealed class ToastService(
         if (message.Length > 2_000)
             throw new ArgumentOutOfRangeException(nameof(message));
 
-        return IsDesktop
-            ? ShowDesktopAsync(message, cancellationToken)
-            : api.ShowAsync(message, cancellationToken);
+#if !SHARED_PLUGIN_SDK
+        if (target.Platform is NativePlatform.Windows or NativePlatform.Linux)
+            return ShowDesktopAsync(message, cancellationToken);
+#endif
+        return api.ShowAsync(message, cancellationToken);
     }
 
+#if !SHARED_PLUGIN_SDK
     // Windows and Linux show a native popup. A host without the native plugin (for example a
     // custom host that does not compile Platform/Windows or Platform/Linux) answers
     // missing_plugin; the DotNative banner above the application tree stands in then.
@@ -115,3 +119,6 @@ internal sealed class ToastBanner(string message, Action dismiss) : Component
             .WidthPercent(100)
             .HeightPercent(100);
 }
+#else
+}
+#endif

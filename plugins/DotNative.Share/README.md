@@ -1,5 +1,7 @@
 # DotNative.Share
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Opens the native system share UI with text and an optional subject.
 
 ```csharp
@@ -47,6 +49,3 @@ The `dotnative.share` channel is declared once in `ShareContract.cs`. The manage
 client is produced by the DotNative contracts generator at build time and the
 native protocols (`Platform/*/DotNative.Share.Contracts.g.*`, `dotnative/contracts.lock`) with
 `dotnative plugin generate`. The wire format is unchanged from earlier releases.
-The generator ships with the next DotNative release; until then the NuGet
-`DotNative` fallback reference does not build this plugin from source, so build
-it against a DotNative checkout (`-p:DotNativeSourceRoot=<path>`).

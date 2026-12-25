@@ -1,5 +1,9 @@
 # DotNative.Composition
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Use `Listen` on the owning UI thread and dispose the subscription. Automatic build tracking requires the DotNative renderer.
+
 Optional first-party managed stores shaped like Riverpod/Provider, built on
 DotNative's existing `ReactiveSource`. Requires .NET 10 SDK; targets net10.0.
 
@@ -110,9 +114,7 @@ container own its singletons and pass them through Add if needed.
 
 ## Build and test
 
-The default `DotNativeSourceRoot` is `../dotNative`. When that tree exists, the
-package references its DotNative project; otherwise it references the DotNative
-NuGet package, following the sibling package convention.
+Run the DotNative render tests with `-p:UseFrameworkChannels=true`.
 
 ```sh
 dotnet build -c Release

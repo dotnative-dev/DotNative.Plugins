@@ -8,6 +8,21 @@ public readonly record struct ChannelId(uint Value);
 public interface IPluginTransport
 {
     void SendPlugin(ReadOnlySpan<byte> message);
+
+    /// <summary>
+    /// Dispatches every reply that is already available to <paramref name="channels"/>
+    /// on the calling (UI) thread. Returns true for an in-process transport, whose
+    /// handler for a synchronous method has already replied once the request was sent.
+    /// Returns false (the default) for a remote transport, where replies arrive from
+    /// another thread.
+    /// </summary>
+    bool TryPumpReplies(PlatformChannels channels) => false;
+
+    /// <summary>Called once when a session's channels start using this transport.</summary>
+    void Attach(PlatformChannels channels) { }
+
+    /// <summary>Called once when the session's channels are disposed.</summary>
+    void Detach(PlatformChannels channels) { }
 }
 
 public interface IPlatformChannels
@@ -15,7 +30,7 @@ public interface IPlatformChannels
     MethodChannel Get(ChannelId id);
 }
 
-public sealed class PluginException(string code, string message, object? details = null)
+public class PluginException(string code, string message, object? details = null)
     : Exception(message)
 {
     public string Code { get; } = code;
@@ -44,14 +59,22 @@ public sealed class MethodChannel
 }
 
 /// <summary>Owns requests for one application session; replies can arrive from any thread.</summary>
-public sealed class PlatformChannels(IUiDispatcher dispatcher, IPluginTransport? transport)
-    : IPlatformChannels,
-        IDisposable
+public sealed partial class PlatformChannels : IPlatformChannels, IDisposable
 {
+    private readonly IUiDispatcher dispatcher;
+    internal IUiDispatcher Dispatcher => dispatcher;
+    private readonly IPluginTransport? transport;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<object?>> _pending = new();
     private static long _nextId;
     private readonly SemaphoreSlim _slots = new(256, 256);
     private int _disposed;
+
+    public PlatformChannels(IUiDispatcher dispatcher, IPluginTransport? transport)
+    {
+        this.dispatcher = dispatcher;
+        this.transport = transport;
+        transport?.Attach(this);
+    }
 
     public MethodChannel Get(ChannelId id) =>
         id.Value != 0 ? new(this, id) : throw new ArgumentOutOfRangeException(nameof(id));
@@ -180,7 +203,22 @@ public sealed class PlatformChannels(IUiDispatcher dispatcher, IPluginTransport?
 
     public void Dispose()
     {
-        Interlocked.Exchange(ref _disposed, 1);
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
         DisposePending();
+        var errors = new List<Exception>();
+        DisposeHost(errors);
+        try
+        {
+            transport?.Detach(this);
+        }
+        catch (Exception error)
+        {
+            errors.Add(error);
+        }
+        if (errors.Count == 1)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(errors[0]);
+        if (errors.Count > 1)
+            throw new AggregateException(errors);
     }
 }

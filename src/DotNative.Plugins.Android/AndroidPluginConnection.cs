@@ -65,6 +65,14 @@ public sealed class AndroidPluginConnection : IPluginConnection
         }
     }
 
+    // Typed synchronous handlers enqueue their result before SendPlugin returns.
+    // Poll now because the normal UI timer cannot run during the blocking call.
+    bool IPluginTransport.TryPumpReplies(PlatformChannels channels)
+    {
+        DispatchReplies(channels);
+        return true;
+    }
+
     public void DispatchReplies(PlatformChannels channels)
     {
         Verify();
