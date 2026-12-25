@@ -56,6 +56,13 @@ the shared package need neither the CLI nor the DotNative UI runtime. See
 the generated README for project references, host registration and the separate
 DotNative rc.7 build.
 
+### Channel names
+
+`NamedChannels.GetId("acme.location", 1)` requires a nonblank, well-formed
+Unicode name. An unpaired UTF-16 surrogate throws `ArgumentException` before
+lookup. If you construct names dynamically, avoid truncating inside a surrogate
+pair. Valid names retain their existing IDs on all hosts.
+
 ## Native dependencies
 
 `DotNative.Plugins.Build` imports transitive MSBuild targets. Android sources and Maven dependencies are assembled with Gradle and merged into the .NET Android application. Apple sources and pinned SDK archive manifests are compiled/linked into the application. Windows/Linux compile the C++ backend with the platform toolchain. Applications still need the appropriate platform SDKs and any service configuration, permissions, entitlements, or signing required by that plugin.
