@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Version>0.1.0-preview.3</Version>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DotNativePluginEntry>PdfViewPlugin</DotNativePluginEntry>
+    <DotNativeSourceRoot Condition="'$(DotNativeSourceRoot)' == ''"
+      >../dotNative</DotNativeSourceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
+      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <PackageReference
+      Include="DotNative"
+      Version="0.1.0-beta.6"
+      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
+    />
+    <Compile Remove="tests/**/*.cs" />
+    <None Remove="Platform/**/*;buildTransitive/**/*" />
+    <None Include="Platform/**/*;buildTransitive/**/*" Pack="true" PackagePath="%(Identity)" />
+    <None Remove="README.md;ORIGIN.md;LICENSE" />
+    <None Include="README.md;ORIGIN.md;LICENSE" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotNative.PdfView.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="dotnative/contracts.lock" Pack="true" PackagePath="%(Identity)" />
+  </ItemGroup>
+  <!--
+    Typed contract (PdfViewContract.cs): the generator emits the managed client; the native
+    sources Platform/*/DotNative.PdfView.Contracts.g.* and dotnative/contracts.lock come from 'dotnative plugin
+    generate'. The generator ships with DotNative after 0.1.0-preview.10, so the build wires it
+    from a local DotNative checkout (DotNativeSourceRoot) only.
+  -->
+  <Import
+    Project="$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets"
+    Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')"
+  />
+  <Import Project="build/PluginAuthoring.props" />
+  <Import Project="build/PluginAuthoring.targets" />
+</Project>
