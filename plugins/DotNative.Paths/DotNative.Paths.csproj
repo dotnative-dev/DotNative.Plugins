@@ -5,22 +5,14 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>0.1.0-preview.2</Version>
+    <Version>0.1.0-preview.20</Version>
     <Description>Paths services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <DotNativePluginKind>Managed</DotNativePluginKind>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
+  <Import Project="../SharedPlugin.props" />
   <ItemGroup>
-    <ProjectReference
-      Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj"
-      Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
-    <PackageReference
-      Include="DotNative"
-      Version="0.1.0-rc.7"
-      Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')"
-    />
     <None Remove="README.md" />
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>

@@ -1,5 +1,7 @@
 # DotNative.PdfView
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Native in-app PDF presentation for DotNative on Android, iOS, macOS and Windows, without MAUI or a WebView. Android uses the operating system `PdfRenderer`; iOS and macOS use `PDFKit.PDFView`; Windows renders pages with `Windows.Data.Pdf` into a Win32 window. Linux is not supported yet (see below). This is a native viewer adapter, not a new PDF engine.
 
 ```csharp
@@ -37,7 +39,7 @@ Android needs INTERNET permission for download and the DotNative host's platform
 
 ## Typed channel contract
 
-The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cacheDirectory`, `present`, and the `invalid_pdf` error). `Platform/*/DotNative.PdfView.Contracts.g.*` and `dotnative/contracts.lock` are generated from it with `dotnative plugin generate` (run `--check` in CI) and the Swift/Kotlin plugins implement the generated `PdfViewApi`. The wire protocol is unchanged: method names, argument maps and error codes are the original ones, so older managed or native halves still interoperate. The generator is wired from a local DotNative checkout (`DotNativeSourceRoot`); the NuGet fallback `PackageReference DotNative` (0.1.0-preview.10) predates it and gains it with the next DotNative release.
+The `dotnative.pdf-view` channel is declared once in `PdfViewContract.cs` (`cacheDirectory`, `present`, and the `invalid_pdf` error). `Platform/*/DotNative.PdfView.Contracts.g.*` and `dotnative/contracts.lock` are generated from it with `dotnative plugin generate` (run `--check` in CI) and the Swift/Kotlin plugins implement the generated `PdfViewApi`. The wire protocol is unchanged: method names, argument maps and error codes are the original ones, so older managed or native halves still interoperate.
 
 ## Validation
 

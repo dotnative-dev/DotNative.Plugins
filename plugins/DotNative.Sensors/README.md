@@ -1,6 +1,8 @@
 # DotNative.Sensors
 
-## Standalone SDK API (preview.18 candidate)
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+## Shared SDK API
 
 Reference this package and the MAUI, Avalonia or Uno adapter, or use the DotNative
 host. Register once on the UI thread after the owning window/root is ready:
@@ -19,9 +21,7 @@ with `PluginImplementations.Register<ISensors>(() => new AppSensors())`; keep th
 returned registration alive while it is needed. An application implementation can
 be a partial class split across platform files.
 
-This migration requires the matching SDK preview.18 candidate. Packages are not
-published to nuget.org. See the [SDK migration and runtime evidence](https://github.com/kantagara/DotNative.Plugins/pull/1)
-for exact tested hosts and platform limitations. Existing DI APIs remain available.
+Use the local SDK preview.19 packages. The DI API is also available.
 
 Built-in native implementations support Android/iOS. Desktop applications must
 provide their own implementation through the registration above.
@@ -78,5 +78,3 @@ extension property shown above. Run `dotnet pack -c Release` to verify the build
 ## .NET 10 host selection
 
 The default build targets standalone hosts. Set `DotNativeSourceRoot` to a framework checkout to use its channels and the DI API instead. Static registration overrides belong to the standalone SDK.
-
-For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack DotNative.Sensors.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.

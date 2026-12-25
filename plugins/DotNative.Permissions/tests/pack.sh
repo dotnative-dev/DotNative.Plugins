@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check the framework target, package contents and NuGet advisories.
+# Check the shared SDK target, package contents and NuGet advisories.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
@@ -17,8 +17,8 @@ with zipfile.ZipFile(package) as z:
     from xml.etree import ElementTree
     spec, = [f for f in z.namelist() if f.endswith(".nuspec")]
     dependencies = {item.attrib["id"] for item in ElementTree.fromstring(z.read(spec)).iterfind(".//{*}dependency")}
-    if "DotNative" not in dependencies or "DotNative.Plugins.Core" in dependencies:
-        raise SystemExit(f"Expected framework dependencies, got {dependencies}")
+    if "DotNative" in dependencies or not {"DotNative.Plugins.Core", "DotNative.Plugins.Build"} <= dependencies:
+        raise SystemExit(f"Expected shared SDK dependencies, got {dependencies}")
     # Check the serialized AssemblyMetadata string pair in the packaged assembly.
     payload = z.read(assemblies[0])
     for key, value in [('DotNative.IosFramework', 'AVFoundation'), ('DotNative.IosFramework', 'UserNotifications'), ('DotNative.IosFramework', 'CoreLocation')]:

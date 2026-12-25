@@ -1,5 +1,9 @@
 # DotNative.Firebase
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Run registered application initializers during startup. The app owns platform credentials, notifications and entitlements.
+
 Calls the Firebase Android, iOS and macOS SDKs from the native plugin. C# talks to the
 channel `dotnative.firebase`.
 
@@ -60,9 +64,7 @@ from the DotNative build analyzer. Method names and argument shapes are the same
 as before the contract existed, so older natives and older managed code keep
 working together. The notification stream `dotnative.firebase.messages` stays an
 untyped event channel on purpose (a typed stream would use another channel name).
-Building this repository needs a DotNative checkout that contains the generator
-(`-p:DotNativeSourceRoot=...`); the `DotNative` package reference gains it with
-the next DotNative release.
+
 
 ## Products
 

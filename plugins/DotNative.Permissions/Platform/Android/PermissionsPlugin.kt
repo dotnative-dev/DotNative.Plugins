@@ -65,10 +65,16 @@ class PermissionsPlugin(private val activity: Activity) : PermissionApi {
         pending = Request(code, key, result)
         result.onCancel { if (pending?.code == code) pending = null }
         try {
-            activity.requestPermissions(names, code)
+            NativeChannels.requestPermissions(activity, code, names)
         } catch (error: Exception) {
             pending = null
             throw NativeChannelException("permission_unavailable", error.message ?: "Cannot request permission")
         }
     }
+}
+
+// Older DotNative hosts deliver results via Activity. In the shared SDK the
+// NativeChannels member takes precedence and routes through its result fragment.
+private fun NativeChannels.requestPermissions(activity: Activity, code: Int, names: Array<String>) {
+    activity.requestPermissions(names, code)
 }

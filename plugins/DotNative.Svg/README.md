@@ -1,5 +1,9 @@
 # DotNative.Svg
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Shared hosts pass `SvgColor` and receive an `SvgImage`. Call `OpenRead()` for a fresh PNG stream. The DotNative source build keeps its own Color and ImageSource types.
+
 Rasterizes an SVG document into a PNG `ImageSource`.
 
 ```csharp

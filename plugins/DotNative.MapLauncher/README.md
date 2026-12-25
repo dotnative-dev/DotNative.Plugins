@@ -1,5 +1,7 @@
 # DotNative.MapLauncher
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Opens a marker in a map application that is already installed.
 
 ```csharp
@@ -30,8 +32,3 @@ The `dotnative.map-launcher` channel is declared in `MapLauncherContract.cs`.
 with `dotnative plugin generate --project .` and must be committed; the build
 fails with DNCH100 when they are stale. The wire protocol is unchanged from the
 earlier hand-written handlers (`installed`, `showMarker`).
-
-The typed generator ships with the DotNative source tree today. The NuGet
-fallback `PackageReference` (`DotNative 0.1.0-preview.10`) does not contain it,
-so build this plugin with a DotNative checkout (`-p:DotNativeSourceRoot=...`)
-until the next DotNative release.

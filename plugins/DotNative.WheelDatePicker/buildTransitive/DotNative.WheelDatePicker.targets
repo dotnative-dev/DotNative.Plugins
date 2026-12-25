@@ -3,7 +3,7 @@
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/iOS/**/*.swift" />
     <DotNativePluginEntry Include="DotNativeWheelDatePickerPlugin" />
   </ItemGroup>
-  <ItemGroup Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('android-'))">
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('android-'))">
     <DotNativeNativeSource Include="$(MSBuildThisFileDirectory)../Platform/Android/**/*.kt" />
     <DotNativePluginEntry Include="DotNativeWheelDatePickerPlugin" />
   </ItemGroup>

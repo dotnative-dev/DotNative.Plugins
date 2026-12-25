@@ -1,5 +1,7 @@
 # DotNative.Camera
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Capture a photo through the platform camera UI:
 
 ```csharp
@@ -56,16 +58,3 @@ using DotNative.Plugins;
 ```
 
 Automatic integration requires DotNative and its CLI 0.1.0-rc.6 or later. Run `dotnative plugin plan --project . --platform ios` or use `--platform android` in the app directory to see the planned changes. Older CLI versions require manual platform setup. Build declarations do not request runtime consent.
-
-## Framework package
-
-This version requires DotNative 0.1.0-rc.6 or later. Add it in the app directory:
-
-```sh
-dotnative plugin add DotNative.Camera@0.1.0-preview.19
-```
-
-To build the package from source, run `dotnet pack DotNative.Camera.csproj -c Release -o ../feed`
-and register that folder as a NuGet source.
-This package uses the DotNative framework's service types. Do not add
-`DotNative.Plugins.Core` from the standalone SDK to the same app.

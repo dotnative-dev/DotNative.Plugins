@@ -4,16 +4,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Version>0.1.0-preview.19</Version>
+    <Version>0.1.0-preview.20</Version>
     <Description>Permissions services for DotNative.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DotNativePluginEntry>PermissionsPlugin</DotNativePluginEntry>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj" Condition="Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
-    <PackageReference Include="DotNative" Version="0.1.0-rc.7" Condition="!Exists('$(DotNativeSourceRoot)/src/DotNative/DotNative.csproj')" />
-  </ItemGroup>
+  <Import Project="../SharedPlugin.props" />
   <ItemGroup>
     <None Remove="Platform/**/*;buildTransitive/**/*;Generated/**/*" />
     <None
@@ -32,5 +29,4 @@
           Condition="Exists('$(DotNativeSourceRoot)/eng/DotNative.Contracts.targets')" />
   <Import Project="build/PluginAuthoring.props" />
   <Import Project="build/PluginAuthoring.targets" />
-  <Import Project="buildTransitive/DotNative.Permissions.targets" Condition="'$(DotNativePluginExport)' == 'true'" />
 </Project>

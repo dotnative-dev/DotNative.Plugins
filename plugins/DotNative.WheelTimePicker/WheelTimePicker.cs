@@ -46,7 +46,9 @@ public sealed record TimePickerOptions
     public string FontFamily { get; init; } = "sans-serif";
     public string TitleFontFamily { get; init; } = "sans-serif";
     public string ActionFontFamily { get; init; } = "sans-serif";
+#if !SHARED_PLUGIN_SDK
     public EdgeInsets SafeArea { get; init; }
+#endif
     public float FontSize { get; init; } = 16;
     public uint ItemColor { get; init; } = 0xff000000;
     public float TitleFontSize { get; init; } = 24;
@@ -115,8 +117,10 @@ public static class TimeWheel
 }
 
 internal sealed class WheelTimePickerService(
+#if !SHARED_PLUGIN_SDK
     IOverlayPresenter overlays,
     IUiDispatcher dispatcher,
+#endif
     IWheelTimePickerApi api,
     PresentationTarget target,
     TimePickerOptions defaults
@@ -145,10 +149,14 @@ internal sealed class WheelTimePickerService(
             && target.Platform is NativePlatform.IOS or NativePlatform.Android
         )
             return native.ShowAsync(value, cancellationToken);
+#if !SHARED_PLUGIN_SDK
         return overlays.ShowAsync<TimeOnly?>(
             close => new WheelTimeDialog(value, close, dispatcher),
             cancellationToken
         );
+#else
+        throw new PlatformNotSupportedException("The shared SDK supports the automatic native picker on iOS and Android.");
+#endif
     }
 }
 
@@ -161,8 +169,10 @@ public static class WheelTimePickerServices
     {
         services.AddWheelTimePickerApi();
         services.TryAddSingleton<IWheelTimePicker>(provider => new WheelTimePickerService(
+#if !SHARED_PLUGIN_SDK
             provider.GetRequiredService<IOverlayPresenter>(),
             provider.GetRequiredService<IUiDispatcher>(),
+#endif
             provider.GetRequiredService<IWheelTimePickerApi>(),
             provider.GetRequiredService<PresentationTarget>(),
             options ?? new()

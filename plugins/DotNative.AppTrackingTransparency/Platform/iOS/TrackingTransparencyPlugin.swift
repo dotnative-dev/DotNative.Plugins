@@ -16,7 +16,7 @@ import UIKit
             reply.success(.string(self?.current() ?? "notSupported"))
         }
         channel.handle("request") { [weak self] _, reply in
-            self?.request(reply) ?? reply.success(.string("notSupported"))
+            if let self { self.request(reply) } else { reply.success(.string("notSupported")) }
         }
         channel.handle("advertisingIdentifier") { _, reply in
             reply.success(.string(ASIdentifierManager.shared().advertisingIdentifier.uuidString))

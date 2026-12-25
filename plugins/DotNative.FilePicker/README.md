@@ -1,5 +1,9 @@
 # DotNative.FilePicker
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
+Use the base package ID for all SDK hosts. This replaces the previous .Standalone project. Desktop path dialogs and multi-selection use the typed service.
+
 A source-based channel plugin for Android, iOS, macOS, Windows, and Linux. It uses `ACTION_OPEN_DOCUMENT` on Android, `UIDocumentPickerViewController` on iOS, AppKit `NSOpenPanel` on macOS, Windows `IFileOpenDialog`, and GTK4 `GtkFileChooserNative` on Linux. Files are exposed as scoped, read-only streams; the core renderer has no file-picker-specific code.
 
 ```csharp
@@ -40,11 +44,11 @@ The platform implementations (`Platform/*/FilePickerPlugin.*`) implement the gen
 dotnet run --project <DotNative checkout>/tools/DotNative.Cli -- plugin generate --project .
 ```
 
-Until the DotNative NuGet release that ships the contract generator (the pinned `DotNative` package reference is `0.1.0-preview.10`, which predates it), the typed contract builds only against a DotNative source checkout (`DotNativeSourceRoot`); update the package version after that release.
+
 
 The build fails with `DNCH100` while they are stale (`plugin generate --check` verifies without writing). Native errors surface as `NativeChannelException` (a `PluginException`) with the native code.
 
-Current scope: one local file of any type and a read-only stream. Type filters, multiple selection, and persistent grants are not included. Windows uses a modal native dialog; cancellation cannot dismiss that dialog until it returns. Linux requires an active GTK4 window and local filesystem selection. An unavailable presenter, non-local document provider, or native access failure is returned as a `PluginException`, never as an empty successful selection. Native source edits require restarting `dotnative run`; C# UI edits use the existing hot reload session.
+Each selected file provides a read-only stream. Dispose it when finished.
 
 | Platform | Picker | File access | Verification |
 | --- | --- | --- | --- |
@@ -70,12 +74,6 @@ DI lifetimes and the usual missing-registration error. Register the plugin with
 
 Requires .NET 10 SDK; targets `net10.0` (C# 14 or later).
 
-## .NET 10 host selection
+## Desktop dialogs
 
-The root project uses typed DotNative channels with a framework checkout. The GitHub release package is built from `Standalone/` for the separate plugin SDK. Its native channel handlers target that SDK’s wire protocol. Choose one host implementation per application. Desktop file and folder paths and multiple selection are available in the framework project. The standalone SDK exposes single-file selection. See [standalone host examples](Standalone/README.md).
-
-For a standalone build, download the matching [SDK packages](https://github.com/kantagara/DotNative.Plugins/releases/tag/v0.1.0-preview.18) into a local feed. Run `dotnet pack Standalone/DotNative.FilePicker.csproj -c Release -p:RestoreAdditionalProjectSources=/absolute/path/to/feed`.
-
-## Desktop dialogs in the framework project
-
-Use `await services.FilePicker.PickFilePathAsync()` or `await services.FilePicker.PickFolderAsync()` for a local desktop path. Both return null on dismissal. Use `PickManyAsync()` for scoped streams and dispose every selected file. Paths require macOS, Windows or Linux. The standalone SDK package only offers single-file selection.
+Use `await services.FilePicker.PickFilePathAsync()` or `await services.FilePicker.PickFolderAsync()` for a local desktop path. Both return null on dismissal. Use `PickManyAsync()` for scoped streams and dispose every selected file. Paths require macOS, Windows or Linux.

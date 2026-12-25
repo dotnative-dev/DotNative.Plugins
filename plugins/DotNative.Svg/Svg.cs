@@ -1,9 +1,26 @@
+#if SHARED_PLUGIN_SDK
+global using Color = DotNative.Svg.SvgColor;
+global using ImageSource = DotNative.Svg.SvgImage;
+#endif
 using System.Security.Cryptography;
 using DotNative;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DotNative.Svg;
+
+#if SHARED_PLUGIN_SDK
+public readonly record struct SvgColor(byte R, byte G, byte B, byte A = 255);
+
+/// <summary>PNG bytes suitable for a stream image source in any host.</summary>
+public sealed class SvgImage
+{
+    private readonly byte[] png;
+    private SvgImage(byte[] png) => this.png = png;
+    internal static SvgImage FromBytes(byte[] png) => new(png);
+    public Stream OpenRead() => new MemoryStream(png, writable: false);
+}
+#endif
 
 public interface ISvg
 {

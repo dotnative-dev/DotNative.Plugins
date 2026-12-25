@@ -3,10 +3,7 @@ package com.dotnative.plugins
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import com.dotnative.runtime.NativeHost
 import com.google.android.gms.ads.*
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.*
@@ -37,27 +34,7 @@ class PlacementAdsPlugin(private val activity: Activity) : AdsPlacementsApi {
     private var destroyed = false
 
     init {
-        for (slot in slots.indices) NativeHost.registerPlatformView(
-            "dotnative.ads.banner.$slot",
-            object : NativeHost.PlatformViewFactory {
-                override fun create(nodeId: Int): View {
-                    val container = FrameLayout(activity)
-                    slots[slot]?.banner?.let { banner ->
-                        (banner.parent as? ViewGroup)?.removeView(banner)
-                        container.addView(banner, FrameLayout.LayoutParams(-1, -1))
-                        banner.resume()
-                    }
-                    return container
-                }
-
-                override fun detach(child: View, nodeId: Int) {
-                    (child as? ViewGroup)?.let { group ->
-                        (group.getChildAt(0) as? AdView)?.pause()
-                        group.removeAllViews()
-                    }
-                }
-            },
-        )
+        registerBannerViews(activity, slots.size) { slots[it]?.banner }
         AdsPlacementsApiChannel.register(this)
         activity.application.registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {

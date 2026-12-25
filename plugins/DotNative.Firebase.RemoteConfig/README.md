@@ -1,5 +1,7 @@
 # DotNative.Firebase.RemoteConfig (experimental local package)
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Native Firebase Remote Config, independent of any .NET UI framework. Android uses
 Kotlin and Firebase Config; iOS/Mac Catalyst use Swift and Firebase Remote Config.
 No Rust transport, Analytics, Messaging or Crashlytics SDK is included.
@@ -9,7 +11,7 @@ through transitive MSBuild rules. Android's minimum OS is raised to API 23 to
 match Firebase 34.x. Apple builds require compatible .NET workloads and Xcode.
 
 Install the framework adapter package and call `PluginHost.Register()` once on
-the UI thread after the window is ready (DotNative: after `builder.Build()`). No per-plugin service registration or DI is required:
+the UI thread after the window is ready. No per-plugin service registration or DI is required:
 
 ```csharp
 using DotNative.Firebase.RemoteConfig;

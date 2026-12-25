@@ -1,5 +1,7 @@
 # DotNative.Cognito
 
+The default package uses the [shared SDK](https://github.com/dotnative-dev/DotNative.Plugins/blob/main/docs/plugins.md) for MAUI, Avalonia and Uno. DotNative rc.7 apps use a project reference with `-p:UseFrameworkChannels=true`. Platform availability still depends on the native backend.
+
 Cognito hosted UI sign-in for DotNative apps. The package builds the authorize URL, keeps the PKCE verifier, opens the browser, and exchanges the authorization code at `/oauth2/token`. The application stores the returned tokens.
 
 `host` and the callback scheme are arguments. The package does not embed an application domain or URL scheme.
@@ -27,7 +29,7 @@ var tokens = await services.GetRequiredService<ICognitoHostedUi>()
 | Windows | Default browser (`ShellExecute`); loopback redirect, see below |
 | Linux | Default browser (`xdg-open`); loopback redirect, see below |
 
-The channel is a typed contract (`CognitoHostedUiContract.cs`, channel `dotnative.cognito` v1) and the native protocol sources `Platform/*/DotNative.Cognito.Contracts.g.*` are generated with `dotnative plugin generate`. The contract generator ships with the next DotNative release; until then build against a local DotNative checkout (`-p:DotNativeSourceRoot=...`), the `DotNative` package reference stays on `0.1.0-preview.10`.
+The channel is a typed contract (`CognitoHostedUiContract.cs`, channel `dotnative.cognito` v1) and the native protocol sources `Platform/*/DotNative.Cognito.Contracts.g.*` are generated with `dotnative plugin generate`.
 
 ### Windows and Linux
 
@@ -70,6 +72,6 @@ Android manifest, with the same scheme, host and path as the redirect URI:
 </activity>
 ```
 
-Build locally: `dotnet build -p:DotNativeSourceRoot=../dotNative`.
+Build locally: `dotnet build -c Release`.
 
 API Gateway IAM requests can use `CognitoExecuteApiSigner`. Supply the fixed HTTPS API endpoint, AWS region, Cognito Identity pool ID, user-pool issuer and an ID-token callback. `SignAsync` exchanges the token for temporary credentials and signs the final JSON body through the AWS SDK; static access keys are never stored in app configuration. This version supports query-free requests and rejects other origins.
