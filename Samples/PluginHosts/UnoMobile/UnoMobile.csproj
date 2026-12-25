@@ -22,8 +22,8 @@
     <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../artifacts/standalone-plugins/consumer-packages</RestorePackagesPath>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DotNative.Plugins.Uno" Version="0.1.0-preview.18" />
-    <PackageReference Include="DotNative.Plugins.NativeProbe" Version="0.1.0-preview.18" />
+    <PackageReference Include="DotNative.Plugins.Uno" Version="0.1.0-preview.19" />
+    <PackageReference Include="DotNative.Plugins.NativeProbe" Version="0.1.0-preview.19" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <Compile Include="../Shared/AutomaticPluginChecks.cs" Link="AutomaticPluginChecks.cs" />
   </ItemGroup>
@@ -32,10 +32,10 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(VerifyMigratedPlugins)' == 'true'">
     <Compile Include="../Shared/MigratedPluginChecks.cs" Link="MigratedPluginChecks.cs" />
-    <PackageReference Include="DotNative.SecureStorage" Version="0.1.0-preview.18" />
-    <PackageReference Include="DotNative.Permissions" Version="0.1.0-preview.18" />
-    <PackageReference Include="DotNative.Sensors" Version="0.1.0-preview.18" />
-    <PackageReference Include="DotNative.FilePicker" Version="0.1.0-preview.18" />
+    <PackageReference Include="DotNative.SecureStorage" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.Permissions" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.Sensors" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.FilePicker" Version="0.1.0-preview.20" />
   </ItemGroup>
   <Target Name="TrackIosAppManifest" BeforeTargets="_CompileAppManifest" Condition="'$(TargetFramework)' == 'net10.0-ios'">
     <ItemGroup>
@@ -45,4 +45,14 @@
   <PropertyGroup Condition="'$(VerifyFileSelection)' == 'true'">
     <DefineConstants>$(DefineConstants);MIGRATED_FILE_SELECTION</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(VerifyCatalog)' == 'true'">
+    <DefineConstants>$(DefineConstants);VERIFY_CATALOG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VerifyCatalog)' == 'true'">
+    <Compile Include="../Shared/CatalogChecks.cs" Link="CatalogChecks.cs" />
+    <PackageReference Include="DotNative.Preferences" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.Camera" Version="0.1.0-preview.20" />
+    <PackageReference Include="DotNative.Svg" Version="0.1.0-preview.20" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
 </Project>
